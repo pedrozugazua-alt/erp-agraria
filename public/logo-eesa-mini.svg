@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <!-- Outer circle -->
+  <circle cx="50" cy="50" r="48" fill="#16803c" stroke="#0d2218" stroke-width="2"/>
+  <circle cx="50" cy="50" r="42" fill="#fbf7ef"/>
+
+  <!-- Sky -->
+  <rect x="18" y="32" width="64" height="32" fill="#dbeafe"/>
+
+  <!-- Sun -->
+  <circle cx="34" cy="40" r="5" fill="#fde047"/>
+
+  <!-- Green/yellow stripes -->
+  <rect x="18" y="32" width="3" height="38" fill="#16803c"/>
+  <rect x="22" y="32" width="2" height="38" fill="#fde047"/>
+
+  <!-- Field -->
+  <path d="M 18 64 Q 50 58 82 64 L 82 70 L 18 70 Z" fill="#16803c"/>
+
+  <!-- Tractor (simplified) -->
+  <g transform="translate(48 56)">
+    <rect x="-6" y="-5" width="7" height="5" fill="#dc2626" stroke="#0d2218" stroke-width="0.5"/>
+    <rect x="1" y="-3" width="7" height="3" fill="#dc2626" stroke="#0d2218" stroke-width="0.5"/>
+    <circle cx="-3" cy="2" r="2" fill="#0d2218"/>
+    <circle cx="5" cy="2" r="2.5" fill="#0d2218"/>
+  </g>
+
+  <!-- EESA -->
+  <text x="50" y="28" font-family="Georgia, serif" font-size="9" font-weight="900" fill="#0d2218" text-anchor="middle" letter-spacing="1">E·E·S·A</text>
+</svg>

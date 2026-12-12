@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <!-- Outer ring -->
+  <circle cx="100" cy="100" r="96" fill="#16803c" stroke="#0d2218" stroke-width="3"/>
+  <circle cx="100" cy="100" r="86" fill="#fbf7ef" stroke="#0d2218" stroke-width="2"/>
+
+  <!-- Upper arc text path -->
+  <defs>
+    <path id="topArc" d="M 30 100 A 70 70 0 0 1 170 100" fill="none"/>
+    <path id="bottomArc" d="M 35 110 A 65 65 0 0 0 165 110" fill="none"/>
+  </defs>
+
+  <!-- Top text -->
+  <text font-family="Georgia, serif" font-size="16" font-weight="700" fill="#0d2218" letter-spacing="2">
+    <textPath href="#topArc" startOffset="50%" text-anchor="middle">ESCUELA AGRARIA</textPath>
+  </text>
+
+  <!-- Bottom text -->
+  <text font-family="Georgia, serif" font-size="13" font-weight="700" fill="#0d2218" letter-spacing="2.5">
+    <textPath href="#bottomArc" startOffset="50%" text-anchor="middle">EESA N° 1 · MIRAMAR</textPath>
+  </text>
+
+  <!-- Central scene: sun + cow + tractor + field -->
+  <!-- Sky -->
+  <rect x="40" y="65" width="120" height="55" fill="#dbeafe"/>
+
+  <!-- Sun -->
+  <g transform="translate(60 78)">
+    <circle r="9" fill="#fde047"/>
+    <g stroke="#fde047" stroke-width="2.5" stroke-linecap="round">
+      <line x1="0" y1="-14" x2="0" y2="-19"/>
+      <line x1="10" y1="-10" x2="13" y2="-13"/>
+      <line x1="14" y1="0" x2="19" y2="0"/>
+      <line x1="10" y1="10" x2="13" y2="13"/>
+      <line x1="-10" y1="10" x2="-13" y2="13"/>
+      <line x1="-14" y1="0" x2="-19" y2="0"/>
+      <line x1="-10" y1="-10" x2="-13" y2="-13"/>
+    </g>
+  </g>
+
+  <!-- Green stripes on left -->
+  <rect x="40" y="65" width="6" height="70" fill="#16803c"/>
+  <rect x="49" y="65" width="4" height="70" fill="#fde047"/>
+
+  <!-- Field -->
+  <path d="M 40 120 Q 100 110 160 120 L 160 135 L 40 135 Z" fill="#16803c"/>
+
+  <!-- Cow (right side, simple) -->
+  <g transform="translate(125 80)">
+    <ellipse cx="0" cy="8" rx="14" ry="9" fill="#fbf7ef" stroke="#0d2218" stroke-width="1.5"/>
+    <circle cx="-3" cy="6" r="2.5" fill="#0d2218"/>
+    <circle cx="5" cy="11" r="2" fill="#0d2218"/>
+    <ellipse cx="-9" cy="3" rx="5" ry="6" fill="#fbf7ef" stroke="#0d2218" stroke-width="1.5"/>
+    <circle cx="-11" cy="2" r="1" fill="#0d2218"/>
+    <path d="M -13 7 L -14 11 L -11 11 Z" fill="#fde047" stroke="#0d2218" stroke-width="0.8"/>
+  </g>
+
+  <!-- Tractor (center-bottom) -->
+  <g transform="translate(85 105)">
+    <rect x="-12" y="-10" width="14" height="10" fill="#dc2626" stroke="#0d2218" stroke-width="1.2"/>
+    <rect x="-9" y="-8" width="8" height="5" fill="#dbeafe" stroke="#0d2218" stroke-width="0.8"/>
+    <rect x="2" y="-5" width="14" height="5" fill="#dc2626" stroke="#0d2218" stroke-width="1.2"/>
+    <rect x="13" y="-10" width="3" height="5" fill="#0d2218"/>
+    <circle cx="-7" cy="2" r="4" fill="#0d2218"/>
+    <circle cx="-7" cy="2" r="1.5" fill="#a3a3a3"/>
+    <circle cx="11" cy="2" r="5" fill="#0d2218"/>
+    <circle cx="11" cy="2" r="2" fill="#a3a3a3"/>
+  </g>
+
+  <!-- EESA letters center -->
+  <text x="100" y="56" font-family="Georgia, serif" font-size="14" font-weight="900" fill="#0d2218" text-anchor="middle" letter-spacing="2">E·E·S·A</text>
+</svg>

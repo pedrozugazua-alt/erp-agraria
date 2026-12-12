@@ -1,0 +1,236 @@
+{
+  "institucion": {
+    "id": 1,
+    "nombre": "EESA N°1 Bernardo Yraizoz",
+    "direccion": "Miramar, Buenos Aires",
+    "ciclo_lectivo": 2026
+  },
+
+  "cursos": [
+    {
+      "id": 101,
+      "anio": 1,
+      "division": 1,
+      "nombre": "1°1°",
+      "turno": "Mañana",
+      "cantidad_alumnos": 32,
+      "preceptor": {
+        "id": 15,
+        "nombre": "Juan Pérez"
+      }
+    },
+    {
+      "id": 102,
+      "anio": 1,
+      "division": 2,
+      "nombre": "1°2°",
+      "turno": "Mañana"
+    },
+    {
+      "id": 301,
+      "anio": 3,
+      "division": null,
+      "nombre": "3°",
+      "turno": "Mañana"
+    }
+  ],
+
+  "materias": [
+    {
+      "id": 1,
+      "nombre": "Matemática",
+      "campo": "Ciencias Exactas",
+      "docente_id": 55
+    },
+    {
+      "id": 2,
+      "nombre": "Literatura",
+      "campo": "Comunicación",
+      "docente_id": 56
+    },
+    {
+      "id": 3,
+      "nombre": "Producción Porcina",
+      "campo": "Agraria",
+      "docente_id": 57
+    }
+  ],
+
+  "docentes": [
+    {
+      "id": 55,
+      "nombre": "María González",
+      "materias": [1],
+      "cursos": [101, 102],
+      "reeb": true,
+      "motivo_reeb": "Alto porcentaje de desaprobación",
+      "estado_revision": "Pendiente reunión"
+    }
+  ],
+
+  "alumnos": [
+    {
+      "id": 1001,
+      "apellido": "Gómez",
+      "nombre": "Luciano",
+      "dni": "45111222",
+      "fecha_nacimiento": "2010-05-10",
+
+      "curso_actual": {
+        "anio": 1,
+        "division": 1,
+        "curso_id": 101
+      },
+
+      "estado": "Activo",
+
+      "matricula": {
+        "fecha_ingreso": "2026-03-01",
+        "escuela_origen": null,
+        "recursante": false
+      },
+
+      "inasistencias": {
+        "justificadas": 5,
+        "injustificadas": 3,
+        "porcentaje": 92
+      },
+
+      "trayectoria": {
+        "riesgo_pedagogico": false,
+        "observaciones_generales": ""
+      },
+
+      "materias": [
+        {
+          "materia_id": 1,
+          "materia": "Matemática",
+
+          "docente": {
+            "id": 55,
+            "nombre": "María González"
+          },
+
+          "notas": {
+            "avance_1": {
+              "tipo": "Trayectoria en proceso",
+              "fecha": "2026-05-01",
+              "observacion": "Presenta dificultades en operatoria básica"
+            },
+
+            "cuatrimestre_1": {
+              "nota": 5,
+              "fecha": "2026-07-15"
+            },
+
+            "avance_2": {
+              "tipo": "Trayectoria sostenida",
+              "fecha": "2026-09-10",
+              "observacion": ""
+            },
+
+            "cuatrimestre_2": {
+              "nota": 7,
+              "fecha": "2026-12-01"
+            }
+          },
+
+          "intensificacion": {
+            "requiere": false,
+            "instancias": []
+          },
+
+          "estado_final": "Aprobada"
+        },
+
+        {
+          "materia_id": 2,
+          "materia": "Literatura",
+
+          "notas": {
+            "avance_1": {
+              "tipo": "Trayectoria discontinua"
+            },
+
+            "cuatrimestre_1": {
+              "nota": 3
+            }
+          },
+
+          "intensificacion": {
+            "requiere": true,
+
+            "instancias": [
+              {
+                "periodo": "Diciembre",
+                "fecha": "2026-12-20",
+                "resultado": "No aprobó",
+                "observaciones": "No presentó trabajos"
+              },
+              {
+                "periodo": "Febrero",
+                "fecha": "2027-02-15",
+                "resultado": "Aprobó",
+                "nota": 5
+              }
+            ]
+          },
+
+          "estado_final": "Aprobada por intensificación"
+        }
+      ],
+
+      "actas": [
+        {
+          "id": 9001,
+          "tipo": "Familia",
+          "fecha": "2026-06-01",
+          "hora_inicio": "10:00",
+          "hora_fin": "10:40",
+
+          "participantes": [
+            "Madre",
+            "Preceptor",
+            "Docente Matemática"
+          ],
+
+          "descripcion": "Se dialoga sobre bajo rendimiento académico.",
+
+          "acuerdos": [
+            "Entrega semanal de actividades",
+            "Seguimiento familiar"
+          ]
+        }
+      ],
+
+      "movimientos": {
+        "estado": "Activo",
+        "historial": [
+          {
+            "tipo": "Ingreso",
+            "fecha": "2026-03-01"
+          }
+        ]
+      }
+    }
+  ],
+
+  "estadisticas": {
+    "total_alumnos": 520,
+    "aprobados": 410,
+    "intensificacion": 75,
+    "recursantes": 18,
+    "abandono": 5,
+
+    "materias_mas_desaprobadas": [
+      {
+        "materia": "Matemática",
+        "cantidad": 42
+      },
+      {
+        "materia": "Literatura",
+        "cantidad": 31
+      }
+    ]
+  }
+}
