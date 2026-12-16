@@ -30,6 +30,8 @@ export interface MateriaEstadoRow {
   notas_periodo: Record<string, number | null>
   /** valoración por instancia de avance (1er_avance / 2do_avance) del ciclo activo */
   avances: Record<string, Valoracion>
+  /** notas de intensificación del ciclo activo: 1c / 2c / diciembre / febrero */
+  intensif: Record<string, number | null>
   /** materia global (agrupa componentes; sus notas son el promedio) */
   es_global: boolean
   /** nombre de la materia global de la que es componente (si aplica) */
@@ -148,6 +150,21 @@ export async function getMateriasEstadoAlumno(
     }
   }
 
+  // Intensificaciones del ciclo (1c / 2c / diciembre / febrero): materia_id -> instancia -> nota
+  const intensifPorMateria = new Map<string, Record<string, number | null>>()
+  if (cicloId) {
+    const { data: it } = await supabase
+      .from("intensificaciones")
+      .select("materia_id, instancia, nota")
+      .eq("alumno_id", alumnoId)
+      .eq("ciclo_lectivo_id", cicloId)
+    for (const x of (it ?? []) as { materia_id: string; instancia: string; nota: number | null }[]) {
+      let r = intensifPorMateria.get(x.materia_id)
+      if (!r) { r = {}; intensifPorMateria.set(x.materia_id, r) }
+      r[x.instancia] = x.nota
+    }
+  }
+
   // Index por materia+ciclo
   const byKey = new Map<string, {
     id: string; estado: EstadoMateria; nota_final: number | null; fecha_aprobacion: string | null;
@@ -169,6 +186,7 @@ export async function getMateriasEstadoAlumno(
   }
   for (const id of notasPorMateria.keys()) materiasConRegistro.add(id)
   for (const id of avancesPorMateria.keys()) materiasConRegistro.add(id)
+  for (const id of intensifPorMateria.keys()) materiasConRegistro.add(id)
 
   // Metadata de materias globales (Agrosistemas): hijos por padre + nombres.
   type MateriaCat = { id: string; nombre: string; codigo: string | null; anio: number | null; anios: number[] | null; campo: string | null; es_global?: boolean; materia_padre_id?: string | null }
@@ -240,6 +258,7 @@ export async function getMateriasEstadoAlumno(
         updated_at: e?.updated_at ?? null,
         notas_periodo: notas,
         avances,
+        intensif: intensifPorMateria.get(m.id) ?? {},
         es_global: esGlobal,
         padre_nombre: padreNombre,
       })
@@ -262,6 +281,7 @@ export async function getMateriasEstadoAlumno(
         updated_at: top?.updated_at ?? null,
         notas_periodo: notas,
         avances,
+        intensif: intensifPorMateria.get(m.id) ?? {},
         es_global: esGlobal,
         padre_nombre: padreNombre,
       })

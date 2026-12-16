@@ -128,16 +128,73 @@ export default async function CalificacionesPage({
     : undefined
 
   // Planilla de una materia: todos los cuatrimestres + intensificación
-  let planilla: { notas: Record<string, number | null>; intensif: Record<string, number | null> } | null = null
+  let planilla: {
+    notas: Record<string, number | null>; intensif: Record<string, number | null>
+    avances: Record<string, { valoracion: string | null; observaciones: string | null }>
+    faltas: Record<string, number>; recursa: Record<string, boolean>
+    lista: { id: string; nombre: string; apellido: string; curso: string | null }[]
+    quitados: { id: string; nombre: string; apellido: string }[]
+    candidatos: { id: string; etiqueta: string }[]
+  } | null = null
   if (cursoId && materiaId && tab === "grilla") {
     const sb = await createClient()
-    const [cal, inte] = await Promise.all([
+    // Lista de la materia: los del curso, menos los quitados ("no_cursa"), más
+    // los de otros cursos que la recursan (agregados desde la planilla).
+    const [est, insc] = await Promise.all([
+      sb.from("alumnos_materias_estado").select("alumno_id, estado").eq("ciclo_lectivo_id", ciclo.id).eq("materia_id", materiaId),
+      sb.from("inscripciones").select("alumno_id, alumnos(nombre, apellido, estado), cursos(anio_cursada, division)").eq("ciclo_lectivo_id", ciclo.id),
+    ])
+    const estados = new Map(((est.data ?? []) as { alumno_id: string; estado: string }[]).map((e) => [e.alumno_id, e.estado]))
+    type Insc = { alumno_id: string; alumnos: { nombre: string; apellido: string; estado: string | null } | null; cursos: { anio_cursada: number; division: string } | null }
+    const inscriptos = ((insc.data ?? []) as unknown as Insc[]).filter((i) => i.alumnos && !["pase", "abandono", "egresado", "baja"].includes(i.alumnos.estado ?? ""))
+    const cursoDe = (i: Insc) => (i.cursos ? (i.cursos.division === "Única" ? `${i.cursos.anio_cursada}°` : `${i.cursos.anio_cursada}°${i.cursos.division}`) : null)
+    const delCurso = new Set(alumnos.map((a) => a.id))
+    const quitados = alumnos.filter((a) => estados.get(a.id) === "no_cursa")
+    const extras = inscriptos.filter((i) => !delCurso.has(i.alumno_id) && ["recursada", "cursando"].includes(estados.get(i.alumno_id) ?? ""))
+    const lista = [
+      ...alumnos.filter((a) => estados.get(a.id) !== "no_cursa").map((a) => ({ id: a.id, nombre: a.nombre, apellido: a.apellido, curso: null as string | null })),
+      ...extras.map((i) => ({ id: i.alumno_id, nombre: i.alumnos!.nombre, apellido: i.alumnos!.apellido, curso: cursoDe(i) })),
+    ]
+    const enLista = new Set(lista.map((a) => a.id))
+    const candidatos = inscriptos.filter((i) => !enLista.has(i.alumno_id))
+      .map((i) => ({ id: i.alumno_id, etiqueta: `${i.alumnos!.apellido}, ${i.alumnos!.nombre} (${cursoDe(i) ?? "—"})` }))
+      .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, "es"))
+    const ids = lista.map((a) => a.id)
+    const [cal, inte, ava, alu, mens, dia] = await Promise.all([
       sb.from("calificaciones").select("alumno_id, periodo_id, nota").eq("curso_id", cursoId).eq("materia_id", materiaId),
       sb.from("intensificaciones").select("alumno_id, instancia, nota").eq("ciclo_lectivo_id", ciclo.id).eq("materia_id", materiaId),
+      sb.from("notas_avance").select("alumno_id, instancia, valoracion, observaciones").eq("curso_id", cursoId).eq("materia_id", materiaId),
+      ids.length ? sb.from("alumnos").select("id, condicion_academica").in("id", ids) : Promise.resolve({ data: [] }),
+      ids.length ? sb.from("inasistencias_mensuales").select("alumno_id, mes, faltas").eq("ciclo_lectivo_id", ciclo.id).in("alumno_id", ids) : Promise.resolve({ data: [] }),
+      ids.length ? sb.from("asistencia").select("alumno_id, fecha").in("alumno_id", ids).eq("ciclo_lectivo_id", ciclo.id).eq("presente", false) : Promise.resolve({ data: [] }),
     ])
+    // Inasistencias por cuatrimestre: un mes va al cuatrimestre que contiene su día 1
+    // (julio → 1°). Si el mes tiene planilla mensual vale esa; si no, se cuentan las
+    // ausencias de la toma de lista diaria.
+    const periodoDeFecha = (f: string) => periodos.find((p) => p.fecha_inicio && p.fecha_fin && p.fecha_inicio <= f && f <= p.fecha_fin)?.id
+    const mesesConPlanilla = new Set<string>()
+    const faltas: Record<string, number> = {}
+    for (const m of (mens.data ?? []) as { alumno_id: string; mes: number; faltas: number }[]) {
+      const pid = periodoDeFecha(`${ciclo.anio}-${String(m.mes).padStart(2, "0")}-01`); if (!pid) continue
+      mesesConPlanilla.add(`${m.alumno_id}__${m.mes}`)
+      faltas[`${m.alumno_id}__${pid}`] = (faltas[`${m.alumno_id}__${pid}`] ?? 0) + Number(m.faltas)
+    }
+    for (const d of (dia.data ?? []) as { alumno_id: string; fecha: string }[]) {
+      if (mesesConPlanilla.has(`${d.alumno_id}__${Number(d.fecha.slice(5, 7))}`)) continue
+      const pid = periodoDeFecha(d.fecha); if (!pid) continue
+      faltas[`${d.alumno_id}__${pid}`] = (faltas[`${d.alumno_id}__${pid}`] ?? 0) + 1
+    }
+    // Recursa: marcado por materia (estado "recursada"), o repite el año completo
+    const recursa: Record<string, boolean> = {}
+    for (const a of (alu.data ?? []) as { id: string; condicion_academica: string | null }[]) {
+      const e = estados.get(a.id)
+      recursa[a.id] = e === "recursada" || (e !== "cursando" && a.condicion_academica === "recursante")
+    }
     planilla = {
       notas: Object.fromEntries(((cal.data ?? []) as { alumno_id: string; periodo_id: string; nota: number | null }[]).map((c) => [`${c.alumno_id}__${c.periodo_id}`, c.nota])),
       intensif: Object.fromEntries(((inte.data ?? []) as { alumno_id: string; instancia: string; nota: number | null }[]).map((c) => [`${c.alumno_id}__${c.instancia}`, c.nota])),
+      avances: Object.fromEntries(((ava.data ?? []) as { alumno_id: string; instancia: string; valoracion: string | null; observaciones: string | null }[]).map((c) => [`${c.alumno_id}__${c.instancia}`, { valoracion: c.valoracion, observaciones: c.observaciones }])),
+      faltas, recursa, lista, quitados: quitados.map((a) => ({ id: a.id, nombre: a.nombre, apellido: a.apellido })), candidatos,
     }
   }
 
@@ -330,10 +387,23 @@ export default async function CalificacionesPage({
                 {planilla && materiaId ? (
                   <MateriaPlanilla
                     key={`${cursoId}_${materiaId}`}
-                    alumnos={alumnos}
-                    periodos={periodos.map((p) => ({ id: p.id, nombre: p.nombre, editable: puedeEditar && (sinRestriccion || (ventanas[ventanaKey("cuatrimestre", p.id)] ?? false)) }))}
+                    alumnos={planilla.lista}
+                    quitados={planilla.quitados}
+                    candidatos={planilla.candidatos}
+                    puedeGestionarLista={["preceptora", "directora", "director_provincial", "inspector", "equipo_orientacion", "jefe_area", "administrativo"].includes(activeRole.rol)}
+                    periodos={periodos.slice(0, 2).map((p, i) => {
+                      const instancia = i === 0 ? "1er_avance" : "2do_avance"
+                      return {
+                        id: p.id, nombre: p.nombre, instanciaAvance: instancia,
+                        editable: puedeEditar && (sinRestriccion || (ventanas[ventanaKey("cuatrimestre", p.id)] ?? false)),
+                        avanceEditable: puedeEditar && (sinRestriccion || (ventanas[ventanaKey("avance", instancia)] ?? false)),
+                      }
+                    })}
                     notasIniciales={planilla.notas}
                     intensifIniciales={planilla.intensif}
+                    avancesIniciales={planilla.avances}
+                    faltas={planilla.faltas}
+                    recursaInicial={planilla.recursa}
                     cursoId={cursoId}
                     cicloId={ciclo.id}
                     materiaId={materiaId}

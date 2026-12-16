@@ -6,6 +6,10 @@ import { getSession } from "@/lib/auth/actions"
 import { permisoCargarNota } from "@/lib/auth/gate"
 import { cargaSinRestriccion } from "@/lib/permisos"
 import { ventanaAbierta } from "@/lib/queries/ventanas-carga"
+import { APRUEBA_INTENSIF, APRUEBA_DIC_FEB } from "@/lib/calificacion-final"
+import { editarModulo, EDITAN_NOTAS_POR_DEFECTO } from "@/lib/permisos"
+import { getPermisosRol } from "@/lib/queries/permisos"
+import type { AppRole } from "@/types/database"
 
 async function getEscuelaId() {
   const session = await getSession()
@@ -106,11 +110,12 @@ export async function crearPeriodosDefault(
 }
 
 /**
- * Nota de intensificación (diciembre / febrero / marzo) desde la planilla de la
- * materia. Con nota: aprobada si es 7 o más; sin nota: vuelve a "pendiente".
+ * Nota de intensificación desde la planilla de la materia: del 1° o 2°
+ * cuatrimestre ("1c" / "2c": aprueba con 7 o más), diciembre o febrero (aprueban con 4 o más)
+ * (APRUEBA_INTENSIF); sin nota vuelve a "pendiente".
  */
 export async function guardarNotaIntensificacion(a: {
-  cicloId: string; cursoId: string; alumnoId: string; materiaId: string; instancia: "diciembre" | "febrero" | "marzo"; nota: number | null
+  cicloId: string; cursoId: string; alumnoId: string; materiaId: string; instancia: "1c" | "2c" | "diciembre" | "febrero" | "marzo"; nota: number | null
 }): Promise<{ error?: string } | null> {
   const ok = await permisoCargarNota("calificaciones", a)
   if ("error" in ok) return { error: ok.error }
@@ -118,7 +123,8 @@ export async function guardarNotaIntensificacion(a: {
   const supabase = await createClient()
   const { data: existe } = await supabase.from("intensificaciones").select("id")
     .eq("alumno_id", a.alumnoId).eq("materia_id", a.materiaId).eq("ciclo_lectivo_id", a.cicloId).eq("instancia", a.instancia).limit(1)
-  const resultado = a.nota == null ? "pendiente" : a.nota >= 7 ? "aprobada" : "desaprobada"
+  const minimo = a.instancia === "1c" || a.instancia === "2c" ? APRUEBA_INTENSIF : APRUEBA_DIC_FEB
+  const resultado = a.nota == null ? "pendiente" : a.nota >= minimo ? "aprobada" : "desaprobada"
   const id = (existe?.[0] as { id: string } | undefined)?.id
   const { data, error } = id
     ? await supabase.from("intensificaciones").update({ nota: a.nota, resultado, updated_at: new Date().toISOString() }).eq("id", id).select("id")
@@ -132,5 +138,67 @@ export async function guardarNotaIntensificacion(a: {
   if (!data?.length) return { error: "No se pudo guardar (permisos)" }
   revalidatePath("/calificaciones")
   revalidatePath("/intensificacion")
+  return null
+}
+
+/**
+ * Cursa (C) o recursa (R) una materia este ciclo. La marcan las preceptoras:
+ * R = fila en alumnos_materias_estado con estado "recursada"; C = "cursando".
+ */
+export async function marcarCursada(a: { cicloId: string; alumnoId: string; materiaId: string; recursa: boolean }): Promise<{ error?: string } | null> {
+  const session = await getSession()
+  const activo = session?.roles[0]
+  if (!session || !activo) return { error: "No autorizado" }
+  const rol = activo.rol as AppRole
+  const permisos = await getPermisosRol(activo.escuela_id, rol).catch(() => ({}))
+  const puede = editarModulo("calificaciones", rol, permisos, EDITAN_NOTAS_POR_DEFECTO)
+    || editarModulo("alumnos", rol, permisos, ["directora", "preceptora", "administrativo", "director_provincial", "inspector"])
+  if (!puede) return { error: "Tu rol no puede marcar cursa / recursa" }
+  const supabase = await createClient()
+  const estado = a.recursa ? "recursada" : "cursando"
+  const { data: fila } = await supabase.from("alumnos_materias_estado").select("id")
+    .eq("alumno_id", a.alumnoId).eq("materia_id", a.materiaId).eq("ciclo_lectivo_id", a.cicloId).limit(1)
+  const id = (fila?.[0] as { id: string } | undefined)?.id
+  const { data, error } = id
+    ? await supabase.from("alumnos_materias_estado").update({ estado, updated_at: new Date().toISOString() }).eq("id", id).select("id")
+    : await supabase.from("alumnos_materias_estado").insert({
+        escuela_id: activo.escuela_id, ciclo_lectivo_id: a.cicloId, alumno_id: a.alumnoId, materia_id: a.materiaId,
+        estado, registrado_por: session.user.id,
+      }).select("id")
+  if (error) return { error: error.message }
+  if (!data?.length) return { error: "No se pudo guardar (permisos)" }
+  revalidatePath("/calificaciones")
+  revalidatePath("/recursantes")
+  return null
+}
+
+/** Quiénes acomodan la lista de una materia (agregar recursantes de otros cursos, quitar). */
+const GESTIONAN_LISTA: AppRole[] = ["preceptora", "directora", "director_provincial", "inspector", "equipo_orientacion", "jefe_area", "administrativo"]
+
+/**
+ * Lista de una materia: "agregar" suma a un alumno de otro curso que la recursa
+ * (queda con R); "quitar" lo saca de la lista de esta materia este ciclo (no lo
+ * da de baja de la escuela: eso se hace desde su ficha).
+ */
+export async function gestionarAlumnoMateria(a: { cicloId: string; alumnoId: string; materiaId: string; accion: "agregar" | "quitar" }): Promise<{ error?: string } | null> {
+  const session = await getSession()
+  const activo = session?.roles[0]
+  if (!session || !activo) return { error: "No autorizado" }
+  if (!GESTIONAN_LISTA.includes(activo.rol as AppRole)) return { error: "Solo preceptoría, dirección, EOE y jefes de área acomodan la lista" }
+  const supabase = await createClient()
+  const estado = a.accion === "agregar" ? "recursada" : "no_cursa"
+  const { data: fila } = await supabase.from("alumnos_materias_estado").select("id")
+    .eq("alumno_id", a.alumnoId).eq("materia_id", a.materiaId).eq("ciclo_lectivo_id", a.cicloId).limit(1)
+  const id = (fila?.[0] as { id: string } | undefined)?.id
+  const { data, error } = id
+    ? await supabase.from("alumnos_materias_estado").update({ estado, updated_at: new Date().toISOString() }).eq("id", id).select("id")
+    : await supabase.from("alumnos_materias_estado").insert({
+        escuela_id: activo.escuela_id, ciclo_lectivo_id: a.cicloId, alumno_id: a.alumnoId, materia_id: a.materiaId,
+        estado, registrado_por: session.user.id,
+      }).select("id")
+  if (error) return { error: error.message }
+  if (!data?.length) return { error: "No se pudo guardar (permisos)" }
+  revalidatePath("/calificaciones")
+  revalidatePath("/recursantes")
   return null
 }

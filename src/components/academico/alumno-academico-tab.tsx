@@ -10,6 +10,20 @@ import { BookOpen, Pencil, Trash2, TrendingUp } from "lucide-react"
 import type { MateriaEstadoRow, EstadoMateria, InscripcionAcademica, PeriodoCol } from "@/lib/queries/alumno-academico"
 import { INSTANCIAS_AVANCE, valoracionConfig } from "@/lib/notas-avance-config"
 import { CorregirMateriaDialog, type MateriaOpcion } from "@/components/academico/corregir-materia-dialog"
+import { calcularFinal, type ResultadoFinal } from "@/lib/calificacion-final"
+
+const TONO_TXT = { exito: "text-success", atencion: "font-semibold text-warning", riesgo: "font-semibold text-danger", neutral: "text-muted-foreground" }
+const INTENS_COLS = [["1c", "Int. 1°C"], ["2c", "Int. 2°C"], ["diciembre", "Dic."], ["febrero", "Feb."]] as const
+
+/** Final y situación según el régimen (cuatris + intensificación + dic/feb). Null si no hay 2 cuatrimestres. */
+function resultadoMateria(row: MateriaEstadoRow, periodos: PeriodoCol[]): ResultadoFinal | null {
+  if (periodos.length < 2) return null
+  const [p1, p2] = periodos
+  const c1 = row.notas_periodo[p1.id] ?? null, c2 = row.notas_periodo[p2.id] ?? null
+  const it = row.intensif ?? {}
+  if (c1 == null && c2 == null && !Object.values(it).some((n) => n != null)) return null
+  return calcularFinal({ c1, c2, i1: it["1c"] ?? null, i2: it["2c"] ?? null, dic: it["diciembre"] ?? null, feb: it["febrero"] ?? null })
+}
 
 /** Datos para corregir notas (solo dirección / secretaría). */
 export interface CorreccionProps { cicloId: string; catalogo: MateriaOpcion[]; anioCurso: number | null; periodos: PeriodoCol[] }
@@ -134,7 +148,9 @@ function buildNotaCols(periodos: PeriodoCol[]): NotaCol[] {
   return cols
 }
 
-function MateriaRow({ row, alumnoId, cicloLabel, notaCols, correccion }: { row: MateriaEstadoRow; alumnoId: string; cicloLabel: string | null; notaCols: NotaCol[]; correccion?: CorreccionProps | null }) {
+function MateriaRow({ row, alumnoId, cicloLabel, notaCols, correccion, periodos }: { row: MateriaEstadoRow; alumnoId: string; cicloLabel: string | null; notaCols: NotaCol[]; correccion?: CorreccionProps | null; periodos: PeriodoCol[] }) {
+  const calc = resultadoMateria(row, periodos)
+  const final = row.nota_final ?? calc?.final ?? null
   const cfg = ESTADO_CONFIG[row.estado]
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [delPending, startDel] = useTransition()
@@ -195,11 +211,23 @@ function MateriaRow({ row, alumnoId, cicloLabel, notaCols, correccion }: { row: 
           </td>
         )
       })}
+      {periodos.length >= 2 && INTENS_COLS.map(([k]) => {
+        const n = row.intensif?.[k] ?? null
+        const corresponde = calc ? calc.muestra[k === "1c" ? "i1" : k === "2c" ? "i2" : k === "diciembre" ? "dic" : "feb"] : false
+        return (
+          <td key={k} className="px-2 py-2 text-center">
+            {n != null
+              ? <span className={`text-sm font-mono ${notaColor(n)}`}>{n.toFixed(2)}</span>
+              : <span className={corresponde ? "inline-block h-5 w-8 rounded border border-dashed border-warning/60" : "text-sm text-muted-foreground"} title={corresponde ? "Falta cargar" : undefined}>{corresponde ? "" : "—"}</span>}
+          </td>
+        )
+      })}
       <td className="px-3 py-2 text-right">
-        <span className={`text-sm font-mono font-semibold ${notaColor(row.nota_final)}`}>
-          {row.nota_final != null ? row.nota_final.toFixed(2) : "—"}
+        <span className={`text-sm font-mono font-semibold ${notaColor(final)}`} title={row.nota_final == null && calc?.final != null ? "Calculada con las notas cargadas" : undefined}>
+          {final != null ? final.toFixed(2) : "—"}
         </span>
       </td>
+      <td className={`whitespace-nowrap px-3 py-2 text-xs ${calc ? TONO_TXT[calc.tono] : "text-muted-foreground"}`}>{calc?.estado ?? "—"}</td>
       <td className="px-3 py-2 text-xs text-muted-foreground">
         {row.fecha_aprobacion ? new Date(row.fecha_aprobacion + "T12:00:00Z").toLocaleDateString("es-AR") : "—"}
       </td>
@@ -295,6 +323,34 @@ export function AlumnoAcademicoTab({ alumnoId, materias, periodos, inscripciones
         </div>
       </div>
 
+      {/* Situación según las notas cargadas: qué falta y qué está en juego */}
+      {(() => {
+        const items = materias.flatMap((m) => {
+          const r = resultadoMateria(m, periodos)
+          if (!r || r.final != null) return []
+          const it = m.intensif ?? {}
+          const faltan = INTENS_COLS.filter(([k]) => r.muestra[k === "1c" ? "i1" : k === "2c" ? "i2" : k === "diciembre" ? "dic" : "feb"] && it[k] == null).map(([, l]) => l)
+          return [{ id: m.materia_id, nombre: m.materia_nombre, estado: r.estado, tono: r.tono, faltan }]
+        })
+        if (!items.length) return null
+        return (
+          <div className="rounded-lg border border-warning/30 bg-card p-3">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-foreground">Sin aprobar todavía · {items.length}</p>
+            <ul className="divide-y divide-border">
+              {items.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs">
+                  <span className="font-medium text-foreground">{i.nombre}</span>
+                  <span className="flex items-center gap-2">
+                    <span className={TONO_TXT[i.tono]}>{i.estado}</span>
+                    {i.faltan.length > 0 && <span className="rounded bg-warning-muted px-1.5 py-0.5 text-[10px] font-semibold text-warning">falta cargar {i.faltan.join(", ")}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })()}
+
       {/* Trayectoria de cursos */}
       {inscripciones.length > 0 && (
         <div className="bg-card border border-border rounded-lg p-3">
@@ -373,14 +429,18 @@ export function AlumnoAcademicoTab({ alumnoId, materias, periodos, inscripciones
                         {col.label}
                       </th>
                     ))}
+                    {periodos.length >= 2 && INTENS_COLS.map(([k, l]) => (
+                      <th key={k} className="px-2 py-1.5 text-center text-[10px] font-medium text-muted-foreground uppercase tracking-wide">{l}</th>
+                    ))}
                     <th className="px-3 py-1.5 text-right text-[10px] font-medium text-muted-foreground uppercase tracking-wide">Final</th>
+                    <th className="px-3 py-1.5 text-left text-[10px] font-medium text-muted-foreground uppercase tracking-wide">Situación</th>
                     <th className="px-3 py-1.5 text-left text-[10px] font-medium text-muted-foreground uppercase tracking-wide">Aprobada el</th>
                     <th className="w-24" />
                   </tr>
                 </thead>
                 <tbody>
                   {ms.map((row) => (
-                    <MateriaRow key={row.materia_id} row={row} alumnoId={alumnoId} notaCols={notaCols} correccion={correccion}
+                    <MateriaRow key={row.materia_id} row={row} alumnoId={alumnoId} notaCols={notaCols} correccion={correccion} periodos={periodos}
                       cicloLabel={cicloActivo ? String(cicloActivo.anio) : null} />
                   ))}
                 </tbody>
