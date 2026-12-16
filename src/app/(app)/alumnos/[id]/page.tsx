@@ -4,7 +4,7 @@ import { requireVer } from "@/lib/auth/gate"
 import { getAlumnoById, getDocumentosAlumno } from "@/lib/queries/alumnos"
 import { getEventosAlumno } from "@/lib/queries/alumno-eventos"
 import { getMateriasEstadoAlumno, getInscripcionesAlumno } from "@/lib/queries/alumno-academico"
-import { getCicloActivo, getDocentesEscuela, getMaterias } from "@/lib/queries/academico"
+import { getCicloActivo, getDocentesEscuela, getMaterias, getCursos } from "@/lib/queries/academico"
 import { cargaSinRestriccion, editarModulo } from "@/lib/permisos"
 import type { AppRole } from "@/types/database"
 import { getActas } from "@/lib/queries/actas"
@@ -71,6 +71,7 @@ export default async function AlumnoDetailPage({
     cicloActivo ? getCursoIdAlumno(id, cicloActivo.id).catch(() => null) : Promise.resolve(null),
   ])
   const catalogo = puedeCorregir ? await getMaterias(escuelaId).catch(() => []) : []
+  const cursosCiclo = cicloActivo && puedeEditar ? await getCursos(escuelaId, cicloActivo.id).catch(() => []) : []
   const { materias, periodos } = academico
 
   if (!alumno) notFound()
@@ -188,7 +189,8 @@ export default async function AlumnoDetailPage({
           <TabsContent value="datos" className="mt-4">
             {puedeEditar ? (
               <div className="space-y-4">
-                <AlumnoMovimientos alumnoId={alumno.id} estado={alumno.estado} puedeEliminar={puedeEliminar} />
+                <AlumnoMovimientos alumnoId={alumno.id} estado={alumno.estado} puedeEliminar={puedeEliminar}
+                  cursos={cursosCiclo.map((c) => ({ id: c.id, label: `${c.anio_cursada}° ${c.division}` }))} cursoActualId={cursoId} />
                 <EditarAlumnoForm alumno={alumno} />
               </div>
             ) : (

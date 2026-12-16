@@ -130,6 +130,11 @@ export default async function AlumnosPage({ searchParams }: { searchParams: Prom
         <Link href="/asistencia/lista" className="hidden h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted sm:inline-flex">
           <ClipboardCheck className="size-4" /> Tomar lista
         </Link>
+        {["directora", "preceptora", "administrativo", "director_provincial", "inspector"].includes(g.rol) && (
+          <Link href="/alumnos/pasar-de-anio" className="hidden h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted sm:inline-flex">
+            Pasar de año
+          </Link>
+        )}
         {puedeGestionar && <NuevoAlumnoDialog ciclo={ciclo} cursos={cursos} />}
       </Topbar>
 

@@ -5,7 +5,7 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { LogOut, UserCheck, Trash2, ArrowRightLeft } from "lucide-react"
-import { darDeBajaAlumno, reactivarAlumno, eliminarAlumno } from "@/lib/actions/alumno-movimientos"
+import { darDeBajaAlumno, reactivarAlumno, eliminarAlumno, cambiarCursoAlumno } from "@/lib/actions/alumno-movimientos"
 
 const MOTIVOS = [
   { id: "pase", label: "Pase a otra escuela" },
@@ -20,14 +20,20 @@ export function AlumnoMovimientos({
   alumnoId,
   estado,
   puedeEliminar,
+  cursos = [],
+  cursoActualId = null,
 }: {
   alumnoId: string
   estado: string
   puedeEliminar: boolean
+  /** Cursos del ciclo activo, para cambiarlo de división / curso. */
+  cursos?: { id: string; label: string }[]
+  cursoActualId?: string | null
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
-  const [modo, setModo] = useState<"none" | "baja" | "alta">("none")
+  const [modo, setModo] = useState<"none" | "baja" | "alta" | "curso">("none")
+  const [cursoDestino, setCursoDestino] = useState("")
   const esActivo = estado === "activo"
 
   // baja form state
@@ -69,10 +75,15 @@ export function AlumnoMovimientos({
               <UserCheck className="w-4 h-4" /> Reactivar / Alta
             </button>
           )}
+          {esActivo && cursos.length > 0 && (
+            <button onClick={() => setModo("curso")} className="inline-flex items-center gap-1.5 text-sm font-medium border border-border text-foreground hover:bg-muted px-3 py-1.5 rounded-lg">
+              <ArrowRightLeft className="w-4 h-4" /> Cambiar de curso / división
+            </button>
+          )}
           {puedeEliminar && (
             <button
               onClick={() => {
-                if (confirm("¿Eliminar definitivamente el alumno y todos sus datos (notas, asistencia, eventos)? Esta acción no se puede deshacer.")) {
+                if (confirm("¿ELIMINAR definitivamente al alumno y todos sus datos (notas, asistencia, eventos, inscripción)?\n\nEs para cargas de prueba o duplicados. Si el alumno se fue, usá «Dar de baja / Pase».\n\nNo se puede deshacer.")) {
                   run(() => eliminarAlumno(alumnoId), "Alumno eliminado", () => conCarga(router).push("/alumnos"))
                 }
               }}
@@ -82,6 +93,25 @@ export function AlumnoMovimientos({
               <Trash2 className="w-3.5 h-3.5" /> Eliminar
             </button>
           )}
+        </div>
+      )}
+
+      {/* Cambio de curso / división */}
+      {modo === "curso" && (
+        <div className="space-y-2 border-t border-border pt-3">
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">Pasa a</span>
+            <select value={cursoDestino} onChange={(e) => setCursoDestino(e.target.value)} className={INPUT}>
+              <option value="">Elegí el curso…</option>
+              {cursos.filter((c) => c.id !== cursoActualId).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">Si es otra división del mismo año, se lleva sus notas, valoraciones, intensificaciones y asistencia. Queda anotado en la trayectoria.</p>
+          <div className="flex gap-2">
+            <button disabled={!cursoDestino || isPending} onClick={() => run(() => cambiarCursoAlumno({ alumnoId, cursoDestinoId: cursoDestino }), "Cambiado de curso", () => { setCursoDestino(""); router.refresh() })}
+              className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">Cambiar</button>
+            <button onClick={() => setModo("none")} className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted">Cancelar</button>
+          </div>
         </div>
       )}
 
