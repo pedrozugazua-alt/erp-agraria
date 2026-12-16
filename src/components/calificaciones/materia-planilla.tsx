@@ -8,7 +8,7 @@ import { UserPlus, X } from "lucide-react"
 import { guardarNota, guardarNotaIntensificacion, marcarCursada, gestionarAlumnoMateria } from "@/lib/actions/calificaciones"
 import { BOTON_SECUNDARIO } from "@/components/ui/molde"
 import { guardarNotaAvance } from "@/lib/actions/notas-avance"
-import { calcularFinal } from "@/lib/calificacion-final"
+import { calcularFinal, type NotaInstancia } from "@/lib/calificacion-final"
 import type { Valoracion } from "@/lib/notas-avance-config"
 import { NotaCell, notaStyle, fmt } from "./calificaciones-grid"
 import { cn } from "@/lib/utils"
@@ -23,6 +23,29 @@ const VALOR: { id: Valoracion; corto: string; cls: string }[] = [
 ]
 const TONO = { exito: "text-success", atencion: "font-bold text-warning", riesgo: "font-bold text-danger", neutral: "text-muted-foreground" }
 const TH = "border-b border-border px-2 py-2 text-center"
+
+/** Nota de intensificación / diciembre / febrero, con la opción Ausente. */
+function CeldaInstancia({ value, disabled, fila, col, onSave }: {
+  value: NotaInstancia; disabled: boolean; fila: number; col: number; onSave: (n: NotaInstancia) => void
+}) {
+  if (value === "ausente") {
+    return (
+      <button type="button" disabled={disabled} onClick={() => onSave(null)} title={disabled ? "Ausente" : "Ausente — tocá para sacarlo y cargar nota"}
+        className="inline-flex h-8 w-12 items-center justify-center rounded bg-danger-muted text-[11px] font-extrabold text-danger disabled:cursor-default">
+        Aus.
+      </button>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      <NotaCell value={value} disabled={disabled} fila={fila} col={col} onSave={onSave} />
+      {!disabled && value == null && (
+        <button type="button" onClick={() => onSave("ausente")} title="Marcar ausente" aria-label="Marcar ausente"
+          className="h-8 rounded px-1 text-[10px] font-bold text-muted-foreground hover:bg-danger-muted hover:text-danger">A</button>
+      )}
+    </span>
+  )
+}
 
 export interface PeriodoPlanilla { id: string; nombre: string; instanciaAvance: string; editable: boolean; avanceEditable: boolean }
 
@@ -44,7 +67,7 @@ export function MateriaPlanilla({
   puedeGestionarLista?: boolean
   periodos: PeriodoPlanilla[]
   notasIniciales: Record<string, number | null>      // alumno__periodo
-  intensifIniciales: Record<string, number | null>   // alumno__instancia
+  intensifIniciales: Record<string, NotaInstancia>   // alumno__instancia ("ausente" = no se presentó)
   avancesIniciales: Record<string, { valoracion: string | null; observaciones: string | null }> // alumno__instancia avance
   faltas: Record<string, number>                     // alumno__periodo
   recursaInicial: Record<string, boolean>
@@ -76,9 +99,9 @@ export function MateriaPlanilla({
     setNotas((p) => ({ ...p, [`${alumnoId}__${periodoId}`]: nota }))
     correr(() => guardarNota(cursoId, cicloId, alumnoId, materiaId, periodoId, nota))
   }
-  const guardarIntensif = (alumnoId: string, instancia: Instancia, nota: number | null) => {
+  const guardarIntensif = (alumnoId: string, instancia: Instancia, nota: NotaInstancia) => {
     setIntensif((p) => ({ ...p, [`${alumnoId}__${instancia}`]: nota }))
-    correr(() => guardarNotaIntensificacion({ cicloId, cursoId, alumnoId, materiaId, instancia, nota }))
+    correr(() => guardarNotaIntensificacion({ cicloId, cursoId, alumnoId, materiaId, instancia, nota: typeof nota === "number" ? nota : null, ausente: nota === "ausente" }))
   }
   const guardarAvance = (alumnoId: string, instancia: string, valoracion: Valoracion | null) => {
     const prev = avances[`${alumnoId}__${instancia}`]
@@ -102,7 +125,7 @@ export function MateriaPlanilla({
   const casilleros = (id: string, e: Etapa): { corresponde: number; cargadas: number } => {
     const r = resultados.get(id)!
     const g = (k: string) => intensif[`${id}__${k}`] ?? null
-    const cuenta = (lista: [boolean, number | null][]) => ({ corresponde: lista.filter(([v]) => v).length, cargadas: lista.filter(([v, n]) => v && n != null).length })
+    const cuenta = (lista: [boolean, NotaInstancia][]) => ({ corresponde: lista.filter(([v]) => v).length, cargadas: lista.filter(([v, n]) => v && n != null).length })
     switch (e) {
       case "c1": return cuenta([[true, notas[`${id}__${p1.id}`] ?? null]])
       case "c2": return cuenta([[true, notas[`${id}__${p2.id}`] ?? null]])
@@ -327,7 +350,7 @@ export function MateriaPlanilla({
                     return (
                     <td key={inst} className={cn("px-1.5 py-1.5 text-center", k === 0 && "border-l border-border", resaltada(e) && VERDE)}>
                       {ver
-                        ? <NotaCell value={g(inst)} disabled={!puedeEditar || !habilita(e)} fila={fila} col={2 + k} onSave={(n) => guardarIntensif(a.id, inst, n)} />
+                        ? <CeldaInstancia value={g(inst)} disabled={!puedeEditar || !habilita(e)} fila={fila} col={2 + k} onSave={(n) => guardarIntensif(a.id, inst, n)} />
                         : <span className="text-xs text-muted-foreground">—</span>}
                     </td>
                     )
@@ -343,7 +366,7 @@ export function MateriaPlanilla({
         </table>
       </div>
       <p className="text-label text-muted-foreground">
-        C/R: tocá para cambiar entre Cursa y Recursa · Cuatrimestre con 4, 5 o 6 → intensifica ese cuatrimestre · Con 1, 2 o 3 → directo a diciembre · La intensificación se aprueba con 7 o más y su nota reemplaza a la del cuatrimestre (se promedia) · Si no aprueba va a diciembre y después a febrero (se aprueban con 4 o más): ahí la final es esa nota, sin promediar · La calificación final aparece solo cuando todo está aprobado · Tab: al costado · Enter o ↓: abajo.
+        C/R: tocá para cambiar entre Cursa y Recursa · Cuatrimestre con 4, 5 o 6 → intensifica ese cuatrimestre · Con 1, 2 o 3 → directo a diciembre · La intensificación se aprueba con 7 o más y su nota reemplaza a la del cuatrimestre (se promedia) · Si no aprueba va a diciembre y después a febrero (se aprueban con 4 o más): ahí la final es esa nota, sin promediar · «A» marca ausente (cuenta como no aprobada) · Si no aprueba en ninguna instancia, la final queda en 3 · Tab: al costado · Enter o ↓: abajo.
       </p>
     </div>
   )

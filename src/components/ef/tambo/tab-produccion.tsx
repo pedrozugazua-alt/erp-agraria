@@ -283,6 +283,7 @@ function destinoSelectValue(d: Distribucion): string {
   if (d.es_comedor) return "__comedor__"
   if (d.destino_especial === "kiosco") return "__kiosco__"
   if (d.destino_especial === "cooperadora") return "__cooperadora__"
+  if (d.destino_especial === "proyecto") return "__proyecto__"
   if (d.cliente_id) return d.cliente_id
   return "__stock__"
 }
@@ -321,6 +322,7 @@ function DestinoRow({ d, entornoId, clientes, entornos }: { d: Distribucion; ent
             <option value="__comedor__">Comedor</option>
             <option value="__kiosco__">Kiosco</option>
             <option value="__cooperadora__">Cooperadora</option>
+            <option value="__proyecto__">Proyecto</option>
             <option value="__stock__">A stock</option>
           </optgroup>
           {entornos.length > 0 && (

@@ -61,7 +61,7 @@ async function aplicarSalidas(
         es_comedor: l.clave === "comedor",
         es_stock: l.clave === "stock",
         es_descarte: l.clave === "descarte",
-        destino_especial: l.clave === "kiosco" ? "kiosco" : l.clave === "cooperadora" ? "cooperadora" : null,
+        destino_especial: l.clave === "kiosco" || l.clave === "cooperadora" || l.clave === "proyecto" ? l.clave : null,
         entorno_destino_id: l.clave.startsWith("entorno:") ? l.clave.slice(8) : null,
         cantidad: Number(l.cantidad),
         precio_unitario: l.precioUnitario,

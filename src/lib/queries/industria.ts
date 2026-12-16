@@ -47,7 +47,8 @@ export interface CompraInsumo {
   total: number
   medio_pago: string | null
   estado: string | null
-  items: { concepto: string; cantidad: number; precio_unitario: number; subtotal: number }[]
+  observaciones: string | null
+  items: { concepto: string; cantidad: number; precio_unitario: number; subtotal: number; producto_id: string | null; unidad: string | null }[]
 }
 
 export async function getRecetas(entornoId: string): Promise<Receta[]> {
@@ -101,7 +102,7 @@ export async function getComprasInsumos(escuelaId: string, entornoId: string): P
   const sb = await createClient()
   const { data } = await sb
     .from("caja_movimientos")
-    .select("id, fecha, contraparte_nombre, total, medio_pago, estado, tipo, caja_items(concepto, cantidad, precio_unitario, subtotal)")
+    .select("id, fecha, contraparte_nombre, total, medio_pago, estado, tipo, observaciones, caja_items(concepto, cantidad, precio_unitario, subtotal, producto_id, productos(unidad_medida))")
     .eq("escuela_id", escuelaId)
     .eq("entorno_id", entornoId)
     .in("tipo", ["compra", "gasto"])
@@ -113,8 +114,10 @@ export async function getComprasInsumos(escuelaId: string, entornoId: string): P
     total: Number(m.total) || 0,
     medio_pago: m.medio_pago,
     estado: m.estado,
-    items: ((m.caja_items as CompraInsumo["items"]) ?? []).map((i) => ({
+    observaciones: m.observaciones ?? null,
+    items: ((m.caja_items as unknown as (CompraInsumo["items"][number] & { productos: { unidad_medida: string | null } | null })[]) ?? []).map((i) => ({
       concepto: i.concepto, cantidad: Number(i.cantidad), precio_unitario: Number(i.precio_unitario), subtotal: Number(i.subtotal),
+      producto_id: i.producto_id ?? null, unidad: i.productos?.unidad_medida ?? null,
     })),
   }))
 }

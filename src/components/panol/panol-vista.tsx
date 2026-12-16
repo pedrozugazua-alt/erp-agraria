@@ -9,9 +9,11 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { StatusChip, type StatusTono } from "@/components/ui/status-chip"
 import { BOTON_PRINCIPAL, BOTON_SECUNDARIO } from "@/components/ui/molde"
 import type { CategoriaPanol, ItemPanol, MovPanol, PanolData, PedidoPanol } from "@/lib/queries/panol"
+import { PANOLES, DESTINOS_RETIRO, type NumPanol } from "@/lib/panol-config"
 import {
   guardarItemPanol, bajaItemPanol, ajustarItemPanol, registrarRetiro, registrarDevolucion, borrarMovimientoPanol,
   registrarCompraPanol, crearPedidoPanol, resolverPedidoPanol, entregarPedidoPanol, cancelarPedidoPanol,
+  agregarResponsablePanol, quitarResponsablePanol,
 } from "@/lib/actions/panol"
 import { cn, fmtFecha, hoyISO } from "@/lib/utils"
 
@@ -53,24 +55,84 @@ function useAccion() {
   return { pending, correr }
 }
 
-export function PanolVista({ data, tab, admin, userId }: { data: PanolData; tab: TabPanol; admin: boolean; userId: string }) {
+export function PanolVista({ data, tab, admin, gestionaPedidos, userId }: { data: PanolData; tab: TabPanol; admin: boolean; gestionaPedidos: boolean; userId: string }) {
   if (tab === "retiros" && admin) return <Retiros data={data} />
   if (tab === "compras" && admin) return <Compras data={data} />
-  if (tab === "pedidos") return <Pedidos data={data} admin={admin} userId={userId} />
+  if (tab === "pedidos") return (
+    <PedidosPanol pedidos={admin ? data.pedidos : data.pedidos.filter((p) => p.solicitanteId === userId)} items={data.items.filter((i) => i.activo)}
+      entornos={data.entornos} gestiona={gestionaPedidos} userId={userId}
+      descripcion={admin ? "Los pedidos de todos los entornos. Los responde el pañolero." : "Tus pedidos al pañol."} />
+  )
   return <Inventario data={data} admin={admin} />
+}
+
+const nombrePanol = (n: NumPanol) => { const p = PANOLES.find((x) => x.id === n)!; return `${p.nombre} (${p.lugar})` }
+
+/** Responsables de cada pañol (pueden ser varios). */
+function Responsables({ data, admin }: { data: PanolData; admin: boolean }) {
+  const { pending, correr } = useAccion()
+  const [agregando, setAgregando] = useState<NumPanol | null>(null)
+  const [persona, setPersona] = useState("")
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {PANOLES.map((p) => {
+        const rs = data.responsables.filter((r) => r.panol === p.id)
+        return (
+          <div key={p.id} className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-card px-4 py-2.5">
+            <span className="mr-1 text-sm font-bold text-foreground">{p.nombre} <span className="font-normal text-muted-foreground">· {p.lugar}</span></span>
+            <span className="text-xs text-muted-foreground">Responsables:</span>
+            {rs.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+            {rs.map((r) => (
+              <span key={r.id} className="inline-flex items-center gap-0.5 rounded-full bg-muted py-0.5 pl-2 pr-0.5 text-xs">
+                {r.nombre}
+                {admin && <button type="button" disabled={pending} aria-label={`Quitar a ${r.nombre}`} onClick={() => { if (confirm(`¿Quitar a ${r.nombre} como responsable del ${p.nombre}?`)) correr(() => quitarResponsablePanol(r.id), "Responsable quitado") }}
+                  className="rounded-full p-0.5 text-muted-foreground hover:bg-danger-muted hover:text-danger"><X className="size-3" /></button>}
+              </span>
+            ))}
+            {admin && data.v2 && (agregando === p.id ? (
+              <span className="flex items-center gap-1">
+                <select value={persona} onChange={(e) => setPersona(e.target.value)} className={cn(CHICO, "h-8 max-w-[180px]")} aria-label="Persona">
+                  <option value="">Elegí…</option>{data.personas.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                </select>
+                <button type="button" disabled={pending || !persona} onClick={() => correr(() => agregarResponsablePanol(p.id, persona), "Responsable agregado", () => { setAgregando(null); setPersona("") })} className="rounded-lg px-2 py-1 text-xs font-bold text-primary">Agregar</button>
+                <button type="button" onClick={() => setAgregando(null)} className="text-xs text-muted-foreground">Cancelar</button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => setAgregando(p.id)} aria-label={`Agregar responsable al ${p.nombre}`} className="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-primary/50 text-primary hover:bg-primary/10"><Plus className="size-3.5" /></button>
+            ))}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 // ── Inventario ──────────────────────────────────────────────────────────
 function Inventario({ data, admin }: { data: PanolData; admin: boolean }) {
   const [cat, setCat] = useState<CategoriaPanol | "">("")
+  const [panol, setPanol] = useState<NumPanol | 0>(0)
   const [q, setQ] = useState("")
   const { pending, correr } = useAccion()
   const activos = data.items.filter((i) => i.activo)
   const bajas = data.items.filter((i) => !i.activo)
-  const visibles = activos.filter((i) => (!cat || i.categoria === cat) && (!q || i.nombre.toLowerCase().includes(q.toLowerCase())))
+  const visibles = activos.filter((i) => (!cat || i.categoria === cat) && (!panol || i.panol === panol) && (!q || i.nombre.toLowerCase().includes(q.toLowerCase())))
 
   return (
     <div className="space-y-4">
+      {!data.v2 && admin && (
+        <p className="rounded-xl border border-warning/40 bg-warning-muted px-4 py-2.5 text-sm text-warning">
+          Para separar Pañol 1 y 2, poner responsables y anotar el destino de los retiros hay que correr una vez <b>supabase/migrations/20261216_panol_dos_y_responsables.sql</b> en Supabase.
+        </p>
+      )}
+      <Responsables data={data} admin={admin} />
+      <div role="group" aria-label="Pañol" className="flex flex-wrap gap-1.5">
+        {([[0, "Los dos pañoles"], ...PANOLES.map((p) => [p.id, `${p.nombre} · ${p.lugar}`])] as [NumPanol | 0, string][]).map(([k, l]) => (
+          <button key={k} type="button" aria-pressed={panol === k} onClick={() => setPanol(k)}
+            className={cn("h-9 rounded-full border px-3.5 text-xs font-semibold", panol === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-primary/50")}>
+            {l} <span className="opacity-70">{k ? activos.filter((i) => i.panol === k).length : activos.length}</span>
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2">
         <div role="group" aria-label="Categoría" className="flex flex-wrap rounded-[10px] bg-muted p-[3px]">
           {([["", "Todo"], ...Object.entries(CATEGORIAS).map(([k, v]) => [k, v.plural])] as [string, string][]).map(([k, l]) => (
@@ -81,7 +143,7 @@ function Inventario({ data, admin }: { data: PanolData; admin: boolean }) {
           ))}
         </div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…" aria-label="Buscar" className={cn(CHICO, "min-w-0 flex-1 sm:max-w-xs")} />
-        {admin && <div className="ml-auto"><ItemDialog /></div>}
+        {admin && <div className="ml-auto"><ItemDialog v2={data.v2} panolDefault={panol || 1} /></div>}
       </div>
 
       {activos.length === 0 ? (
@@ -98,7 +160,7 @@ function Inventario({ data, admin }: { data: PanolData; admin: boolean }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-bold text-foreground">{i.nombre}</p>
                   <p className="truncate text-[13px] text-muted-foreground">
-                    {[CATEGORIAS[i.categoria].label, i.ubicacion, i.precio != null ? `${ARS.format(i.precio)} c/u` : null, i.categoria === "combustible" ? "se descuentan las cargas a vehículos" : null].filter(Boolean).join(" · ")}
+                    {[CATEGORIAS[i.categoria].label, data.v2 ? PANOLES.find((p) => p.id === i.panol)!.nombre : null, i.ubicacion, i.precio != null ? `${ARS.format(i.precio)} c/u` : null, i.categoria === "combustible" ? "se descuentan las cargas a vehículos" : null].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 {est && <StatusChip tono={est.tono}>{est.label}</StatusChip>}
@@ -109,7 +171,7 @@ function Inventario({ data, admin }: { data: PanolData; admin: boolean }) {
                 </div>
                 {admin && (
                   <div className="flex items-center">
-                    <ItemDialog item={i} />
+                    <ItemDialog item={i} v2={data.v2} />
                     <AjusteDialog item={i} />
                     <button type="button" disabled={pending} title="Dar de baja" aria-label={`Dar de baja ${i.nombre}`}
                       onClick={() => { const m = prompt(`¿Dar de baja "${i.nombre}"? Motivo (se rompió, se perdió…):`); if (m !== null) correr(() => bajaItemPanol(i.id, m), "Dado de baja") }}
@@ -140,8 +202,9 @@ function Inventario({ data, admin }: { data: PanolData; admin: boolean }) {
   )
 }
 
-function ItemDialog({ item }: { item?: ItemPanol }) {
+function ItemDialog({ item, v2, panolDefault = 1 }: { item?: ItemPanol; v2: boolean; panolDefault?: NumPanol }) {
   const [open, setOpen] = useState(false)
+  const [panol, setPanol] = useState<NumPanol>(item?.panol ?? panolDefault)
   const [nombre, setNombre] = useState(item?.nombre ?? "")
   const [categoria, setCategoria] = useState<CategoriaPanol>(item?.categoria ?? "herramienta")
   const [unidad, setUnidad] = useState(item?.unidad ?? "unidades")
@@ -165,6 +228,14 @@ function ItemDialog({ item }: { item?: ItemPanol }) {
                 className={cn("h-11 rounded-xl border-2 text-sm font-bold", categoria === k ? "border-primary bg-primary/10 text-primary" : "border-border bg-card")}>{CATEGORIAS[k].label}</button>
             ))}
           </div>
+          {v2 && (
+            <div role="group" aria-label="Pañol" className="grid grid-cols-2 gap-2">
+              {PANOLES.map((p) => (
+                <button key={p.id} type="button" aria-pressed={panol === p.id} onClick={() => setPanol(p.id)}
+                  className={cn("h-11 rounded-xl border-2 text-sm font-bold", panol === p.id ? "border-primary bg-primary/10 text-primary" : "border-border bg-card")}>{p.nombre} <span className="font-normal">· {p.lugar}</span></button>
+              ))}
+            </div>
+          )}
           <Campo label="Nombre"><input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={categoria === "combustible" ? "Nafta o Gasoil" : categoria === "herramienta" ? "ej. Pala ancha" : "ej. Clavos 2\""} className={CAMPO} autoFocus /></Campo>
           <div className="grid grid-cols-2 gap-3">
             {!item && <Campo label="Cantidad que hay"><input inputMode="decimal" value={cantidad} onChange={(e) => setCantidad(e.target.value)} className={CAMPO} /></Campo>}
@@ -179,7 +250,7 @@ function ItemDialog({ item }: { item?: ItemPanol }) {
           </div>
           <Campo label="Observaciones (opcional)"><input value={obs} onChange={(e) => setObs(e.target.value)} className={CAMPO} /></Campo>
           <button type="button" disabled={pending} className={cn(BOTON_PRINCIPAL, "h-12 text-base")}
-            onClick={() => correr(() => guardarItemPanol({ id: item?.id ?? null, nombre, categoria, unidad, estado: categoria === "herramienta" ? estado : null, stockMinimo: num(minimo), ubicacion, observaciones: obs, cantidadInicial: num(cantidad) }),
+            onClick={() => correr(() => guardarItemPanol({ id: item?.id ?? null, nombre, categoria, unidad, estado: categoria === "herramienta" ? estado : null, stockMinimo: num(minimo), ubicacion, observaciones: obs, cantidadInicial: num(cantidad), panol: v2 ? panol : undefined }),
               item ? "Guardado" : "Dado de alta", () => { setOpen(false); if (!item) { setNombre(""); setCantidad("") } })}>
             {pending ? "Guardando…" : "Guardar"}
           </button>
@@ -233,7 +304,7 @@ function Retiros({ data }: { data: PanolData }) {
               <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-bold text-foreground">{NUM.format(m.pendiente)} × {m.itemNombre}</p>
-                  <p className="text-[13px] text-muted-foreground">{[m.persona, m.entornoNombre, `desde ${fechaHoraCorta(m.fecha)}`].filter(Boolean).join(" · ")}</p>
+                  <p className="text-[13px] text-muted-foreground">{[m.persona, m.entornoNombre ?? m.destino, `desde ${fechaHoraCorta(m.fecha)}`].filter(Boolean).join(" · ")}</p>
                 </div>
                 <DevolucionDialog mov={m} />
               </li>
@@ -251,7 +322,7 @@ function Retiros({ data }: { data: PanolData }) {
                 <StatusChip tono={m.tipo === "retiro" ? "atencion" : "exito"}>{m.tipo === "retiro" ? "Retiró" : "Devolvió"}</StatusChip>
                 <div className="min-w-0 flex-1 text-sm">
                   <b>{NUM.format(m.cantidad)} {m.unidad === "unidades" ? "×" : m.unidad} {m.itemNombre}</b>
-                  <span className="text-muted-foreground"> · {[m.persona, m.entornoNombre, m.estadoDevolucion ? `volvió ${estadoDe(m.estadoDevolucion)?.label.toLowerCase()}` : null, m.observaciones].filter(Boolean).join(" · ")}</span>
+                  <span className="text-muted-foreground"> · {[m.persona, m.entornoNombre ?? m.destino, m.estadoDevolucion ? `volvió ${estadoDe(m.estadoDevolucion)?.label.toLowerCase()}` : null, m.observaciones].filter(Boolean).join(" · ")}</span>
                 </div>
                 <span className="text-xs text-muted-foreground">{fechaHoraCorta(m.fecha)}</span>
                 <button type="button" disabled={pending} title="Deshacer" aria-label="Deshacer"
@@ -272,14 +343,21 @@ let nid = 1
 function RetiroDialog({ data }: { data: PanolData }) {
   const disponibles = data.items.filter((i) => i.activo)
   const [open, setOpen] = useState(false)
+  const [quien, setQuien] = useState<"persona" | "auxiliar">("persona")
   const [persona, setPersona] = useState("")
-  const [entornoId, setEntornoId] = useState("")
+  const [auxiliar, setAuxiliar] = useState("")
+  // "entorno:<id>" o el nombre de un lugar fijo (Cocina, Residencias…)
+  const [para, setPara] = useState("")
   const [fecha, setFecha] = useState(hoyISO())
   const [obs, setObs] = useState("")
   const [lineas, setLineas] = useState<LineaRetiro[]>([{ id: nid++, itemId: "", cantidad: "1" }])
   const { pending, correr } = useAccion()
-  const reset = () => { setPersona(""); setEntornoId(""); setFecha(hoyISO()); setObs(""); setLineas([{ id: nid++, itemId: "", cantidad: "1" }]) }
-  const userId = data.personas.find((p) => p.nombre.toLowerCase() === persona.trim().toLowerCase())?.id ?? null
+  const reset = () => { setQuien("persona"); setPersona(""); setAuxiliar(""); setPara(""); setFecha(hoyISO()); setObs(""); setLineas([{ id: nid++, itemId: "", cantidad: "1" }]) }
+  const userId = quien === "persona" ? data.personas.find((p) => p.nombre.toLowerCase() === persona.trim().toLowerCase())?.id ?? null : null
+  const nombreAux = auxiliar.trim().replace(/^auxiliar\s+/i, "")
+  const quienRetira = quien === "auxiliar" ? (nombreAux ? `Auxiliar ${nombreAux}` : "") : persona
+  const entornoId = para.startsWith("entorno:") ? para.slice(8) : null
+  const destino = para && !para.startsWith("entorno:") ? para : null
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset() }}>
       <DialogTrigger render={<button type="button" className={BOTON_PRINCIPAL}><Plus className="size-4" /> Registrar retiro</button>} />
@@ -287,11 +365,26 @@ function RetiroDialog({ data }: { data: PanolData }) {
         <DialogHeader><DialogTitle>Registrar retiro</DialogTitle></DialogHeader>
         <datalist id="panol-personas">{data.personas.map((p) => <option key={p.id} value={p.nombre} />)}</datalist>
         <div className="flex flex-col gap-3">
-          <Campo label="¿Quién retira?"><input list="panol-personas" value={persona} onChange={(e) => setPersona(e.target.value)} placeholder="Buscá o escribí el nombre" className={CAMPO} autoFocus /></Campo>
+          <datalist id="panol-auxiliares">{data.auxiliares.map((a) => <option key={a} value={a.replace(/^auxiliar\s+/i, "")} />)}</datalist>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-foreground">¿Quién retira?</span>
+            <div role="group" aria-label="Quién retira" className="grid grid-cols-2 gap-2">
+              {([["persona", "Docente / personal"], ["auxiliar", "Auxiliar"]] as const).map(([k, l]) => (
+                <button key={k} type="button" aria-pressed={quien === k} onClick={() => setQuien(k)}
+                  className={cn("h-10 rounded-xl border-2 text-sm font-bold", quien === k ? "border-primary bg-primary/10 text-primary" : "border-border bg-card")}>{l}</button>
+              ))}
+            </div>
+            {quien === "persona"
+              ? <input list="panol-personas" value={persona} onChange={(e) => setPersona(e.target.value)} placeholder="Buscá o escribí el nombre" className={CAMPO} autoFocus aria-label="Nombre de quien retira" />
+              : <input list="panol-auxiliares" value={auxiliar} onChange={(e) => setAuxiliar(e.target.value)} placeholder="Nombre de la auxiliar (ej. Diana)" className={CAMPO} autoFocus aria-label="Nombre de la auxiliar" />}
+            {quien === "auxiliar" && nombreAux && <p className="text-xs text-muted-foreground">Queda anotado como <b>Auxiliar {nombreAux}</b>.</p>}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Campo label="Para (opcional)">
-              <select value={entornoId} onChange={(e) => setEntornoId(e.target.value)} className={CAMPO}>
-                <option value="">—</option>{data.entornos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+              <select value={para} onChange={(e) => setPara(e.target.value)} className={CAMPO}>
+                <option value="">—</option>
+                <optgroup label="Lugares">{DESTINOS_RETIRO.map((d) => <option key={d} value={d}>{d}</option>)}</optgroup>
+                <optgroup label="Entornos">{data.entornos.map((e) => <option key={e.id} value={`entorno:${e.id}`}>{e.nombre}</option>)}</optgroup>
               </select>
             </Campo>
             <Campo label="Fecha"><input type="date" max={hoyISO()} value={fecha} onChange={(e) => setFecha(e.target.value)} className={CAMPO} /></Campo>
@@ -304,7 +397,7 @@ function RetiroDialog({ data }: { data: PanolData }) {
                 <div key={l.id} className="flex items-center gap-2">
                   <select value={l.itemId} onChange={(e) => setLineas((p) => p.map((x) => (x.id === l.id ? { ...x, itemId: e.target.value } : x)))} className={cn(CHICO, "min-w-0 flex-1")} aria-label="Ítem">
                     <option value="">Elegí…</option>
-                    {disponibles.map((i) => <option key={i.id} value={i.id}>{i.nombre} (hay {NUM.format(i.disponible)})</option>)}
+                    {disponibles.map((i) => <option key={i.id} value={i.id}>{i.nombre} (hay {NUM.format(i.disponible)}{data.v2 ? ` · ${PANOLES.find((p) => p.id === i.panol)!.nombre}` : ""})</option>)}
                   </select>
                   <input inputMode="decimal" value={l.cantidad} onChange={(e) => setLineas((p) => p.map((x) => (x.id === l.id ? { ...x, cantidad: e.target.value } : x)))} className={cn(CHICO, "w-20 text-right")} aria-label="Cantidad" />
                   <span className="w-14 truncate text-xs text-muted-foreground">{it?.unidad ?? ""}</span>
@@ -316,7 +409,7 @@ function RetiroDialog({ data }: { data: PanolData }) {
           </div>
           <Campo label="Observaciones (opcional)"><input value={obs} onChange={(e) => setObs(e.target.value)} className={CAMPO} /></Campo>
           <button type="button" disabled={pending} className={cn(BOTON_PRINCIPAL, "h-12 text-base")}
-            onClick={() => correr(() => registrarRetiro({ persona, personaUserId: userId, entornoId: entornoId || null, fecha, observaciones: obs, lineas: lineas.map((l) => ({ itemId: l.itemId, cantidad: num(l.cantidad) ?? 0 })) }), "Retiro registrado", () => { setOpen(false); reset() })}>
+            onClick={() => correr(() => registrarRetiro({ persona: quienRetira, personaUserId: userId, entornoId, destino, fecha, observaciones: obs, lineas: lineas.map((l) => ({ itemId: l.itemId, cantidad: num(l.cantidad) ?? 0 })) }), "Retiro registrado", () => { setOpen(false); reset() })}>
             {pending ? "Guardando…" : "Guardar retiro"}
           </button>
         </div>
@@ -472,10 +565,25 @@ const ESTADO_PEDIDO: Record<PedidoPanol["estado"], { label: string; tono: Status
   entregado: { label: "Entregado", tono: "exito" },
 }
 
-function Pedidos({ data, admin, userId }: { data: PanolData; admin: boolean; userId: string }) {
+/**
+ * Pedidos al pañol. En el pañol los ve y responde el pañolero; en cada entorno,
+ * su encargado ve los pedidos de su entorno y hace pedidos nuevos.
+ */
+export function PedidosPanol({ pedidos, items, entornos, gestiona, userId, descripcion, entornoFijo, puedePedir = true }: {
+  pedidos: PedidoPanol[]
+  items: { id: string; nombre: string; unidad: string }[]
+  entornos: { id: string; nombre: string }[]
+  /** Aprueba, rechaza y entrega (solo el pañolero / dirección). */
+  gestiona: boolean
+  userId: string
+  descripcion: string
+  /** Desde un entorno: los pedidos salen a nombre de ese entorno. */
+  entornoFijo?: { id: string; nombre: string }
+  puedePedir?: boolean
+}) {
   const { pending, correr } = useAccion()
   const [filtro, setFiltro] = useState<"abiertos" | "todos">("abiertos")
-  const mios = admin ? data.pedidos : data.pedidos.filter((p) => p.solicitanteId === userId)
+  const mios = pedidos
   const visibles = useMemo(() => (filtro === "abiertos" ? mios.filter((p) => p.estado === "pendiente" || p.estado === "aprobado") : mios), [mios, filtro])
   return (
     <div className="space-y-4">
@@ -488,8 +596,8 @@ function Pedidos({ data, admin, userId }: { data: PanolData; admin: boolean; use
             </button>
           ))}
         </div>
-        <p className="text-sm text-muted-foreground">{admin ? "Los pedidos de todos los entornos." : "Tus pedidos al pañol."}</p>
-        <div className="ml-auto"><PedidoDialog data={data} /></div>
+        <p className="text-sm text-muted-foreground">{descripcion}</p>
+        {puedePedir && <div className="ml-auto"><PedidoDialog items={items} entornos={entornos} entornoFijo={entornoFijo} /></div>}
       </div>
 
       {visibles.length === 0 ? (
@@ -510,16 +618,16 @@ function Pedidos({ data, admin, userId }: { data: PanolData; admin: boolean; use
                 {p.motivo && <p className="text-sm text-foreground">{p.motivo}</p>}
                 {p.respuesta && <p className="rounded-lg bg-muted px-3 py-1.5 text-sm"><b>Respuesta:</b> {p.respuesta}</p>}
                 <div className="flex flex-wrap gap-2">
-                  {admin && p.estado === "pendiente" && (
+                  {gestiona && p.estado === "pendiente" && (
                     <>
                       <button type="button" disabled={pending} onClick={() => correr(() => resolverPedidoPanol(p.id, "aprobado", ""), "Pedido aprobado")} className={BOTON_SECUNDARIO}><Check className="size-4" /> Aprobar</button>
                       <button type="button" disabled={pending} onClick={() => { const r = prompt("¿Por qué se rechaza?"); if (r !== null) correr(() => resolverPedidoPanol(p.id, "rechazado", r), "Pedido rechazado") }} className={cn(BOTON_SECUNDARIO, "text-danger")}><X className="size-4" /> Rechazar</button>
                     </>
                   )}
-                  {admin && (p.estado === "pendiente" || p.estado === "aprobado") && (
+                  {gestiona && (p.estado === "pendiente" || p.estado === "aprobado") && (
                     <button type="button" disabled={pending} onClick={() => { if (confirm("¿Entregar? Lo que está en el inventario sale como retiro a nombre de quien lo pidió.")) correr(() => entregarPedidoPanol(p.id), "Pedido entregado") }} className={BOTON_PRINCIPAL}><ArrowDownToLine className="size-4" /> Entregar</button>
                   )}
-                  {(admin || (p.solicitanteId === userId && p.estado === "pendiente")) && p.estado !== "entregado" && (
+                  {(gestiona || (p.solicitanteId === userId && p.estado === "pendiente")) && p.estado !== "entregado" && (
                     <button type="button" disabled={pending} onClick={() => { if (confirm("¿Borrar este pedido?")) correr(() => cancelarPedidoPanol(p.id), "Pedido borrado") }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-danger-muted hover:text-danger">Cancelar</button>
                   )}
                 </div>
@@ -534,21 +642,21 @@ function Pedidos({ data, admin, userId }: { data: PanolData; admin: boolean; use
 
 type LineaPedido = { id: number; descripcion: string; cantidad: string }
 
-function PedidoDialog({ data }: { data: PanolData }) {
+function PedidoDialog({ items, entornos, entornoFijo }: { items: { id: string; nombre: string; unidad: string }[]; entornos: { id: string; nombre: string }[]; entornoFijo?: { id: string; nombre: string } }) {
   const [open, setOpen] = useState(false)
-  const [entornoId, setEntornoId] = useState("")
+  const [entornoId, setEntornoId] = useState(entornoFijo?.id ?? "")
   const [fecha, setFecha] = useState("")
   const [motivo, setMotivo] = useState("")
   const [lineas, setLineas] = useState<LineaPedido[]>([{ id: nid++, descripcion: "", cantidad: "1" }])
   const { pending, correr } = useAccion()
-  const reset = () => { setEntornoId(""); setFecha(""); setMotivo(""); setLineas([{ id: nid++, descripcion: "", cantidad: "1" }]) }
-  const itemPorNombre = (s: string) => data.items.find((i) => i.activo && i.nombre.toLowerCase() === s.trim().toLowerCase())
+  const reset = () => { setEntornoId(entornoFijo?.id ?? ""); setFecha(""); setMotivo(""); setLineas([{ id: nid++, descripcion: "", cantidad: "1" }]) }
+  const itemPorNombre = (s: string) => items.find((i) => i.nombre.toLowerCase() === s.trim().toLowerCase())
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset() }}>
       <DialogTrigger render={<button type="button" className={BOTON_PRINCIPAL}><Plus className="size-4" /> Hacer un pedido</button>} />
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader><DialogTitle>Pedido al pañol</DialogTitle></DialogHeader>
-        <datalist id="panol-items">{data.items.filter((i) => i.activo).map((i) => <option key={i.id} value={i.nombre} />)}</datalist>
+        <datalist id="panol-items">{items.map((i) => <option key={i.id} value={i.nombre} />)}</datalist>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-2">
             <span className="text-sm font-semibold">¿Qué necesitás?</span>
@@ -562,9 +670,11 @@ function PedidoDialog({ data }: { data: PanolData }) {
             <button type="button" onClick={() => setLineas((p) => [...p, { id: nid++, descripcion: "", cantidad: "1" }])} className="flex w-fit items-center gap-1 text-sm font-semibold text-primary"><Plus className="size-4" /> Agregar otra cosa</button>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Campo label="Para qué entorno">
-              <select value={entornoId} onChange={(e) => setEntornoId(e.target.value)} className={CAMPO}><option value="">—</option>{data.entornos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select>
-            </Campo>
+            {entornoFijo
+              ? <Campo label="Para qué entorno"><input value={entornoFijo.nombre} readOnly className={cn(CAMPO, "bg-muted")} /></Campo>
+              : <Campo label="Para qué entorno">
+                  <select value={entornoId} onChange={(e) => setEntornoId(e.target.value)} className={CAMPO}><option value="">—</option>{entornos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select>
+                </Campo>}
             <Campo label="¿Para cuándo? (opcional)"><input type="date" min={hoyISO()} value={fecha} onChange={(e) => setFecha(e.target.value)} className={CAMPO} /></Campo>
           </div>
           <Campo label="Para qué / comentario (opcional)"><input value={motivo} onChange={(e) => setMotivo(e.target.value)} className={CAMPO} /></Campo>

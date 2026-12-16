@@ -21,7 +21,7 @@ function generarPass() {
   return `Eaby-${Math.random().toString(36).slice(2, 7)}`
 }
 
-export function AsignarResponsableDialog({ entornoId, usuarios }: { entornoId: string; usuarios: Usuario[] }) {
+export function AsignarResponsableDialog({ entornoId, usuarios, compacto = false }: { entornoId: string; usuarios: Usuario[]; compacto?: boolean }) {
   const [open, setOpen] = useState(false)
   const [modo, setModo] = useState<"existente" | "nueva">(usuarios.length > 0 ? "existente" : "nueva")
   const [result, action, pending] = useActionState(asignarResponsableEntorno, null)
@@ -30,7 +30,12 @@ export function AsignarResponsableDialog({ entornoId, usuarios }: { entornoId: s
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={
+      <DialogTrigger render={compacto ? (
+        <button type="button" title="Agregar otro responsable" aria-label="Agregar otro responsable"
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-dashed border-primary/50 text-primary hover:bg-primary/10">
+          <Plus className="size-3.5" />
+        </button>
+      ) : (
         <button type="button"
           className="flex items-center gap-2 text-[12px] text-muted-foreground hover:text-foreground rounded-lg border border-dashed border-primary/40 px-2.5 py-1.5 transition-colors w-full">
           <span className="w-[26px] h-[26px] rounded-full border border-dashed border-primary/40 flex items-center justify-center shrink-0">
@@ -38,7 +43,7 @@ export function AsignarResponsableDialog({ entornoId, usuarios }: { entornoId: s
           </span>
           Asignar responsable
         </button>
-      } />
+      )} />
       <DialogContent className="sm:max-w-md bg-card border-border">
         <DialogHeader>
           <DialogTitle className="text-foreground">Asignar responsable</DialogTitle>

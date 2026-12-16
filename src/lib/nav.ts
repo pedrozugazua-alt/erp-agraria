@@ -74,7 +74,8 @@ export const NAV: NavSection[] = [
       { label: "Ventas y salidas", href: "/salidas", icon: "shopping-cart", roles: [...PRODUCTION_ROLES, "administrativo", "presidente_cooperadora"] },
       // Flota = Vehículos + Combustibles (pestañas dentro de la página)
       { label: "Flota", href: "/vehiculos", icon: "truck", roles: FLOTA_ROLES },
-      { label: "Pañol", href: "/panol", icon: "wrench", roles: PANOL_ROLES },
+      // El pañol vive dentro de Entornos; acceso directo solo para quien no ve Entornos (pañolero, secretaría)
+      { label: "Pañol", href: "/panol", icon: "wrench", roles: PANOL_ROLES.filter((r) => !PRODUCTION_ROLES.includes(r)) },
       { label: "Combustibles", href: "/combustibles", icon: "fuel", roles: FLOTA_ROLES, oculto: true },
       { label: "Control de Plagas", href: "/plagas", icon: "bug", roles: PLAGAS_ROLES, oculto: true },
       // Viven dentro de cada entorno (Stock, Recursos, Canjes en Agricultura). Fuera del menú.
@@ -122,6 +123,8 @@ export const NAV: NavSection[] = [
       { label: "Finanzas", href: "/finanzas", icon: "landmark", roles: ["directora", "administrativo", "presidente_cooperadora", "director_provincial", "inspector"] },
       { label: "Reportes", href: "/reportes", icon: "bar-chart-2", roles: ["directora", "director_provincial", "inspector", "administrativo"] },
       { label: "Configuración", href: "/configuracion", icon: "settings", roles: SCHOOL_MANAGEMENT },
+      // Jefes de área: dan de alta docentes (sin el resto de la configuración)
+      { label: "Docentes", href: "/configuracion/usuarios", icon: "users", roles: ["jefe_area"] },
     ],
   },
 ]

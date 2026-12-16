@@ -31,8 +31,11 @@ export function EntornoTabs({
   defaultValue,
   secciones,
   acento,
+  soloLectura = false,
   children,
 }: {
+  /** Desactiva todos los botones y campos del contenido (entorno ajeno). */
+  soloLectura?: boolean
   defaultValue: string
   secciones: SeccionGrupo[]
   acento?: string
@@ -146,7 +149,7 @@ export function EntornoTabs({
         </SheetContent>
       </Sheet>
 
-      <div className="min-w-0">{children}</div>
+      <fieldset disabled={soloLectura} className="m-0 min-w-0 border-0 p-0">{children}</fieldset>
     </Tabs>
   )
 }

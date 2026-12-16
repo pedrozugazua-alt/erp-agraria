@@ -10,6 +10,9 @@
 //   aprueba Diciembre, a Febrero (estas dos se aprueban con 4 o más). Ahí NO se promedia:
 //   la calificación final es la nota de diciembre o de febrero.
 // · Mientras quede algo sin aprobar NO hay calificación final.
+// · En intensificación, diciembre y febrero se puede marcar AUSENTE: cuenta como
+//   rendida y no aprobada.
+// · Si no aprueba en ninguna instancia (ni febrero), la calificación final es 3.
 
 export const APRUEBA_CUATRI = 7
 export const APRUEBA_INTENSIF = 7
@@ -17,14 +20,19 @@ export const APRUEBA_INTENSIF = 7
 export const DIRECTO_DICIEMBRE = 3
 /** Diciembre y febrero se aprueban con 4 o más. */
 export const APRUEBA_DIC_FEB = 4
+/** Final de quien no aprobó en ninguna instancia (queda previa). */
+export const FINAL_NO_APROBADA = 3
+
+/** Nota de una instancia de intensificación / diciembre / febrero. */
+export type NotaInstancia = number | "ausente" | null
 
 export interface NotasMateria {
   c1: number | null
   c2: number | null
-  i1: number | null   // intensificación del 1° cuatrimestre
-  i2: number | null   // intensificación del 2° cuatrimestre
-  dic: number | null
-  feb: number | null
+  i1: NotaInstancia   // intensificación del 1° cuatrimestre
+  i2: NotaInstancia   // intensificación del 2° cuatrimestre
+  dic: NotaInstancia
+  feb: NotaInstancia
 }
 
 export interface ResultadoFinal {
@@ -35,8 +43,8 @@ export interface ResultadoFinal {
   muestra: { i1: boolean; i2: boolean; dic: boolean; feb: boolean }
 }
 
-const aprueba = (n: number | null) => n != null && n >= APRUEBA_INTENSIF
-const apruebaDicFeb = (n: number | null) => n != null && n >= APRUEBA_DIC_FEB
+const aprueba = (n: NotaInstancia): n is number => typeof n === "number" && n >= APRUEBA_INTENSIF
+const apruebaDicFeb = (n: NotaInstancia): n is number => typeof n === "number" && n >= APRUEBA_DIC_FEB
 
 export function calcularFinal(n: NotasMateria): ResultadoFinal {
   const debe1 = n.c1 != null && n.c1 < APRUEBA_CUATRI
@@ -79,5 +87,5 @@ export function calcularFinal(n: NotasMateria): ResultadoFinal {
   if (!intensifCuatriRendida) return { final: null, estado: directo ? `Intensifica ${cuales} y va a diciembre` : `Intensifica ${cuales}`, tono: "atencion", muestra }
   if (n.dic == null) return { final: null, estado: "Va a diciembre", tono: "riesgo", muestra }
   if (n.feb == null) return { final: null, estado: "Va a febrero", tono: "riesgo", muestra }
-  return { final: null, estado: "No aprobó · queda previa", tono: "riesgo", muestra }
+  return { final: FINAL_NO_APROBADA, estado: "No aprobó · queda previa", tono: "riesgo", muestra }
 }

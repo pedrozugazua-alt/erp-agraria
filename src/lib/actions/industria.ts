@@ -22,8 +22,8 @@ export async function crearReceta(_prev: Result, formData: FormData): Promise<Re
   if (!escuelaId) return { error: "No autorizado" }
   const entorno_id = formData.get("entorno_id") as string
   const nombre = (formData.get("nombre") as string)?.trim()
-  const producto_resultante = (formData.get("producto_resultante") as string)?.trim()
-  if (!nombre || !producto_resultante) return { error: "Nombre y producto resultante son obligatorios" }
+  const producto_resultante = ((formData.get("producto_resultante") as string) || nombre)?.trim()
+  if (!nombre || !producto_resultante) return { error: "Falta el nombre de la receta" }
 
   let insumos: InsumoInput[] = []
   try { insumos = JSON.parse((formData.get("insumos") as string) || "[]") } catch { return { error: "Error en los insumos" } }
@@ -61,8 +61,8 @@ export async function editarReceta(_prev: Result, formData: FormData): Promise<R
   const recetaId = formData.get("receta_id") as string
   const entorno_id = formData.get("entorno_id") as string
   const nombre = (formData.get("nombre") as string)?.trim()
-  const producto_resultante = (formData.get("producto_resultante") as string)?.trim()
-  if (!nombre || !producto_resultante) return { error: "Nombre y producto resultante son obligatorios" }
+  const producto_resultante = ((formData.get("producto_resultante") as string) || nombre)?.trim()
+  if (!nombre || !producto_resultante) return { error: "Falta el nombre de la receta" }
 
   let insumos: InsumoInput[] = []
   try { insumos = JSON.parse((formData.get("insumos") as string) || "[]") } catch { return { error: "Error en los insumos" } }
@@ -302,6 +302,67 @@ export async function registrarCompraInsumo(_prev: Result, formData: FormData): 
   }
 
   revalidatePath(`/entornos/${entorno_id}`)
+  revalidatePath("/cooperadora")
+  return null
+}
+
+/** Saca del stock lo que había entrado con una compra y borra sus ítems. */
+async function revertirCompra(sb: Awaited<ReturnType<typeof createClient>>, escuelaId: string, compraId: string) {
+  const { data: mov } = await sb.from("caja_movimientos").select("id, entorno_id").eq("id", compraId).eq("escuela_id", escuelaId).maybeSingle()
+  if (!mov) return null
+  const { data: items } = await sb.from("caja_items").select("producto_id, cantidad").eq("movimiento_id", compraId)
+  for (const i of (items ?? []) as { producto_id: string | null; cantidad: number }[]) {
+    if (i.producto_id) await ajustarStock(sb, { escuelaId, entornoId: mov.entorno_id, productoId: i.producto_id, delta: -Number(i.cantidad) })
+  }
+  await sb.from("caja_items").delete().eq("movimiento_id", compraId)
+  return mov as { id: string; entorno_id: string }
+}
+
+/** Corrige una compra de insumos cargada con error: ajusta stock y caja. */
+export async function editarCompraInsumo(_prev: Result, formData: FormData): Promise<Result> {
+  const { escuelaId } = await ctx()
+  if (!escuelaId) return { error: "No autorizado" }
+  const compraId = formData.get("compra_id") as string
+  let items: CompraItem[] = []
+  try { items = JSON.parse((formData.get("items") as string) || "[]") } catch { return { error: "Error en los ítems" } }
+  items = items.filter((i) => i.concepto?.trim() && i.cantidad > 0)
+  if (!items.length) return { error: "Agregá al menos un insumo (o borrá la compra)" }
+  const sb = await createClient()
+  const mov = await revertirCompra(sb, escuelaId, compraId)
+  if (!mov) return { error: "No se encontró la compra" }
+  const subtotal = items.reduce((s, i) => s + i.cantidad * (i.precio_unitario || 0), 0)
+  const { error } = await sb.from("caja_movimientos").update({
+    fecha: (formData.get("fecha") as string) || undefined,
+    contraparte_nombre: (formData.get("proveedor_nombre") as string) || null,
+    medio_pago: (formData.get("medio_pago") as string) || "efectivo",
+    estado: (formData.get("estado") as string) || "pagado",
+    subtotal, total: subtotal,
+    observaciones: (formData.get("observaciones") as string) || "Compra de insumos",
+  }).eq("id", compraId)
+  if (error) return { error: error.message }
+  for (const i of items) {
+    const productoId = await findOrCreateProducto(sb, escuelaId, i.concepto.trim(), i.unidad || "unidades")
+    await sb.from("caja_items").insert({
+      movimiento_id: compraId, producto_id: productoId, concepto: i.concepto.trim(),
+      cantidad: i.cantidad, precio_unitario: i.precio_unitario || 0, subtotal: i.cantidad * (i.precio_unitario || 0),
+    })
+    await ajustarStock(sb, { escuelaId, entornoId: mov.entorno_id, productoId, delta: i.cantidad })
+  }
+  revalidatePath(`/entornos/${mov.entorno_id}`)
+  revalidatePath("/cooperadora")
+  return null
+}
+
+/** Borra una compra de insumos: saca del stock lo que entró y la quita de la caja. */
+export async function eliminarCompraInsumo(compraId: string): Promise<Result> {
+  const { escuelaId } = await ctx()
+  if (!escuelaId) return { error: "No autorizado" }
+  const sb = await createClient()
+  const mov = await revertirCompra(sb, escuelaId, compraId)
+  if (!mov) return { error: "No se encontró la compra" }
+  const { error } = await sb.from("caja_movimientos").delete().eq("id", compraId)
+  if (error) return { error: error.message }
+  revalidatePath(`/entornos/${mov.entorno_id}`)
   revalidatePath("/cooperadora")
   return null
 }

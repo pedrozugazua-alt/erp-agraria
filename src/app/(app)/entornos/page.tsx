@@ -1,17 +1,18 @@
 import Link from "next/link"
+import { PANOL_ROLES } from "@/lib/nav"
 import { ChevronRight } from "lucide-react"
 import { requireVer } from "@/lib/auth/gate"
 import { editarModulo } from "@/lib/permisos"
 import { getEntornos, getEntornosKpis } from "@/lib/queries/entornos"
 import { getDashboardResumenEntornos } from "@/lib/queries/reportes"
 import { getCicloActivo } from "@/lib/queries/academico"
-import { getEntornosDeUsuario, filtrarPorAsignacion } from "@/lib/queries/asignaciones-entornos"
+import { getEntornosDeUsuario } from "@/lib/queries/asignaciones-entornos"
+import { ResponsablesEntorno } from "@/components/entornos/responsables-entorno"
 import { getUsuariosEscuela } from "@/lib/queries/configuracion"
 import { Topbar } from "@/components/shell/topbar"
 import { Pagina } from "@/components/ui/molde"
 import { EmptyState } from "@/components/ui/empty-state"
 import { NuevoEntornoDialog } from "@/components/entornos/nuevo-entorno-dialog"
-import { AsignarResponsableDialog } from "@/components/entornos/asignar-responsable-dialog"
 import { entornoVisual, entornoLabel } from "@/lib/entorno-visual"
 import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/server"
@@ -49,11 +50,13 @@ export default async function EntornosPage({ searchParams }: { searchParams: Pro
     getEntornos(escuelaId).catch(() => []),
     getEntornosKpis(escuelaId).catch(() => new Map()),
     getDashboardResumenEntornos(escuelaId, ciclo?.id ?? null).catch(() => []),
-    getEntornosDeUsuario(session.user.id).catch(() => []),
+    getEntornosDeUsuario(session.user.id).catch((): string[] => []),
     getUsuariosEscuela(escuelaId).catch(() => []),
   ])
-  const entornos = filtrarPorAsignacion(entornosTodos, asignados)
+  // Todos ven todos los entornos (los ajenos en solo lectura); los propios primero.
+  const entornos = [...entornosTodos].sort((a, b) => Number(asignados.includes(b.id)) - Number(asignados.includes(a.id)))
   const puedeCrear = editarModulo("entornos", g.rol, g.permisos, PUEDE_CREAR)
+  const verPanol = PANOL_ROLES.includes(g.rol)
   const usuariosLite = Array.from(new Map(usuariosRaw.map((u) => [u.id, { id: u.id, nombre: u.nombre, apellido: u.apellido }])).values())
   const statPor = new Map(stats.map((s) => [s.entorno_id, s]))
 
@@ -86,7 +89,7 @@ export default async function EntornosPage({ searchParams }: { searchParams: Pro
     const dias = diasDesde(ultima)
     const estado: Estado = TIPOS_DIARIOS.includes(e.tipo) && (dias == null || dias > 1) ? "falta" : dias != null && dias <= 1 ? "aldia" : "quieto"
     const responsables = ((e.entorno_responsables ?? []) as { id: string; profiles: { nombre: string; apellido: string } | null }[])
-      .filter((r) => r.profiles).map((r) => `${r.profiles!.nombre} ${r.profiles!.apellido}`)
+      .filter((r) => r.profiles).map((r) => ({ id: r.id, nombre: `${r.profiles!.nombre} ${r.profiles!.apellido}` }))
     return { e, dias, estado, responsables, stat: s }
   })
   const cuenta = (x: Estado) => filas.filter((f) => f.estado === x).length
@@ -136,6 +139,17 @@ export default async function EntornosPage({ searchParams }: { searchParams: Pro
               })}
             </div>
 
+            {verPanol && (
+              <Link href="/panol" className="flex items-center gap-3 rounded-2xl border border-border bg-card px-5 py-3 hover:border-primary/40">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-lg" aria-hidden="true">🧰</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] font-bold text-foreground">Pañol</span>
+                  <span className="block truncate text-xs text-muted-foreground">Pañol 1 (adelante) y Pañol 2 (atrás) · herramientas, insumos, limpieza y combustible · pedidos</span>
+                </span>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </Link>
+            )}
+
             <section className="overflow-hidden rounded-2xl border border-border bg-card">
               <div className={cn("hidden gap-4 bg-muted/50 px-5 py-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground md:grid", COLS)}>
                 <span>Entorno</span><span>Responsable</span><span>Último registro</span><span>Indicador</span><span>Estado</span><span />
@@ -165,10 +179,10 @@ export default async function EntornosPage({ searchParams }: { searchParams: Pro
                           </span>
                         </Link>
                         <span className="relative z-10 hidden min-w-0 md:block">
-                          {responsables.length ? (
-                            <span className="block truncate text-muted-foreground">{responsables.join(", ")}</span>
-                          ) : puedeCrear ? (
-                            <span className="block max-w-[200px]"><AsignarResponsableDialog entornoId={e.id} usuarios={usuariosLite} /></span>
+                          {puedeCrear ? (
+                            <ResponsablesEntorno entornoId={e.id} responsables={responsables} usuarios={usuariosLite} />
+                          ) : responsables.length ? (
+                            <span className="block truncate text-muted-foreground">{responsables.map((r) => r.nombre).join(", ")}</span>
                           ) : <span className="text-muted-foreground">—</span>}
                         </span>
                         <span className="hidden text-muted-foreground md:block">{cuando(dias)}</span>

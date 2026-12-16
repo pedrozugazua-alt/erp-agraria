@@ -176,6 +176,7 @@ function RegistrarSalidaDialog({ entornoId, cicloId, clientes, entornos, product
                             <option value="__comedor__">🍽 Comedor escolar</option>
                             <option value="__kiosco__">🏪 Kiosco escolar</option>
                             <option value="__cooperadora__">🤝 Cooperadora</option>
+                            <option value="__proyecto__">📁 Proyecto</option>
                             <option value="__stock__">📦 Queda en stock</option>
                           </optgroup>
                           {entornos.length > 0 && (

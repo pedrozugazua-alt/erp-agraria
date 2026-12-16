@@ -44,7 +44,9 @@ export default async function UsuariosPage() {
   const activeRole = session.roles[0]
   const escuelaId = activeRole.escuela_id
 
-  if (!PUEDE_CONFIGURAR.includes(activeRole.rol)) redirect("/dashboard")
+  // Jefe de área: solo da de alta docentes (individual o por planilla) y ve la lista de docentes.
+  const soloDocentes = !PUEDE_CONFIGURAR.includes(activeRole.rol) && activeRole.rol === "jefe_area"
+  if (!PUEDE_CONFIGURAR.includes(activeRole.rol) && !soloDocentes) redirect("/dashboard")
 
   const [usuarios, revocados, entornos, asignaciones] = await Promise.all([
     getUsuariosEscuela(escuelaId).catch(() => []),
@@ -58,7 +60,7 @@ export default async function UsuariosPage() {
     return acc
   }, {})
 
-  const usuariosPorRol = usuarios.reduce<Record<string, UsuarioConRol[]>>((acc, u) => {
+  const usuariosPorRol = (soloDocentes ? usuarios.filter((u) => u.rol === "docente") : usuarios).reduce<Record<string, UsuarioConRol[]>>((acc, u) => {
     if (!acc[u.rol]) acc[u.rol] = []
     acc[u.rol].push(u)
     return acc
@@ -73,21 +75,21 @@ export default async function UsuariosPage() {
   return (
     <>
       <Topbar
-        titulo="Usuarios y roles"
-        subtitulo="Configuración"
+        titulo={soloDocentes ? "Docentes" : "Usuarios y roles"}
+        subtitulo={soloDocentes ? "Alta de docentes" : "Configuración"}
         rol={activeRole.rol}
         escuelaNombre={activeRole.escuelas?.nombre ?? ""}
       />
 
       <main className="p-3 sm:p-6">
         <SubpaginaHeader
-          titulo="Usuarios y roles"
-          descripcion={`${usuarios.length} usuario${usuarios.length !== 1 ? "s" : ""} activo${usuarios.length !== 1 ? "s" : ""} en esta escuela.`}
+          titulo={soloDocentes ? "Docentes" : "Usuarios y roles"}
+          descripcion={soloDocentes ? "Dá de alta docentes de a uno o con la planilla (mail abc = usuario, DNI = contraseña)." : `${usuarios.length} usuario${usuarios.length !== 1 ? "s" : ""} activo${usuarios.length !== 1 ? "s" : ""} en esta escuela.`}
           actions={
             <>
               <CargaDocentesDialog />
-              <AsignarRolDialog />
-              <NuevoUsuarioDialog />
+              {!soloDocentes && <AsignarRolDialog />}
+              <NuevoUsuarioDialog soloDocente={soloDocentes} />
             </>
           }
         />
@@ -127,7 +129,7 @@ export default async function UsuariosPage() {
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-3 shrink-0">
+                        {!soloDocentes && <div className="flex items-center gap-3 shrink-0">
                           <Badge className={`text-xs font-normal border-0 ${ROL_COLORS[u.rol]} hidden sm:inline-flex`}>
                             {ROL_LABELS[u.rol]}
                           </Badge>
@@ -141,7 +143,7 @@ export default async function UsuariosPage() {
                           <EditarUsuarioDialog usuario={u} />
                           <ResetPasswordDialog usuario={u} />
                           <RevocarRolButton userRolId={u.user_rol_id} nombre={`${u.nombre} ${u.apellido}`} />
-                        </div>
+                        </div>}
                       </div>
                     ))}
                   </div>
@@ -152,7 +154,7 @@ export default async function UsuariosPage() {
         )}
 
         {/* Revocados: antes desaparecían de la lista y no había forma de deshacerlo */}
-        {revocados.length > 0 && (
+        {!soloDocentes && revocados.length > 0 && (
           <details className="mt-6 rounded-lg border border-border bg-card">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-foreground">
               Sin acceso <span className="font-normal text-muted-foreground">({revocados.length} con el rol revocado — no pueden entrar)</span>

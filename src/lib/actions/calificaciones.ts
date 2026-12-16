@@ -116,6 +116,8 @@ export async function crearPeriodosDefault(
  */
 export async function guardarNotaIntensificacion(a: {
   cicloId: string; cursoId: string; alumnoId: string; materiaId: string; instancia: "1c" | "2c" | "diciembre" | "febrero" | "marzo"; nota: number | null
+  /** Ausente: no se presentó. Cuenta como rendida y no aprobada (sin nota). */
+  ausente?: boolean
 }): Promise<{ error?: string } | null> {
   const ok = await permisoCargarNota("calificaciones", a)
   if ("error" in ok) return { error: ok.error }
@@ -124,11 +126,12 @@ export async function guardarNotaIntensificacion(a: {
   const { data: existe } = await supabase.from("intensificaciones").select("id")
     .eq("alumno_id", a.alumnoId).eq("materia_id", a.materiaId).eq("ciclo_lectivo_id", a.cicloId).eq("instancia", a.instancia).limit(1)
   const minimo = a.instancia === "1c" || a.instancia === "2c" ? APRUEBA_INTENSIF : APRUEBA_DIC_FEB
-  const resultado = a.nota == null ? "pendiente" : a.nota >= minimo ? "aprobada" : "desaprobada"
+  if (a.ausente) a.nota = null
+  const resultado = a.ausente ? "ausente" : a.nota == null ? "pendiente" : a.nota >= minimo ? "aprobada" : "desaprobada"
   const id = (existe?.[0] as { id: string } | undefined)?.id
   const { data, error } = id
     ? await supabase.from("intensificaciones").update({ nota: a.nota, resultado, updated_at: new Date().toISOString() }).eq("id", id).select("id")
-    : a.nota == null
+    : a.nota == null && !a.ausente
       ? { data: [{ id: "-" }], error: null }
       : await supabase.from("intensificaciones").insert({
           escuela_id: ok.escuelaId, ciclo_lectivo_id: a.cicloId, curso_id: a.cursoId, alumno_id: a.alumnoId, materia_id: a.materiaId,

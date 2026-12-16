@@ -216,7 +216,9 @@ function MateriaRow({ row, alumnoId, cicloLabel, notaCols, correccion, periodos 
         const corresponde = calc ? calc.muestra[k === "1c" ? "i1" : k === "2c" ? "i2" : k === "diciembre" ? "dic" : "feb"] : false
         return (
           <td key={k} className="px-2 py-2 text-center">
-            {n != null
+            {n === "ausente"
+              ? <span className="text-xs font-bold text-danger" title="Ausente">Aus.</span>
+              : n != null
               ? <span className={`text-sm font-mono ${notaColor(n)}`}>{n.toFixed(2)}</span>
               : <span className={corresponde ? "inline-block h-5 w-8 rounded border border-dashed border-warning/60" : "text-sm text-muted-foreground"} title={corresponde ? "Falta cargar" : undefined}>{corresponde ? "" : "—"}</span>}
           </td>

@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { requireVer } from "@/lib/auth/gate"
-import { editarModulo } from "@/lib/permisos"
+import { editarModulo, SUPERROLES } from "@/lib/permisos"
 import { PANOL_ADMIN_POR_DEFECTO } from "@/lib/nav"
 import { getPanol } from "@/lib/queries/panol"
 import { Topbar } from "@/components/shell/topbar"
@@ -15,6 +15,8 @@ export default async function PanolPage({ searchParams }: { searchParams: Promis
   const g = await requireVer("panol")
   const admin = editarModulo("panol", g.rol, g.permisos, PANOL_ADMIN_POR_DEFECTO)
   const data = await getPanol(g.escuelaId)
+  // Los pedidos los responde solo el pañolero (y dirección)
+  const gestionaPedidos = g.rol === "panolero" || SUPERROLES.includes(g.rol)
   const { tab: tabParam } = await searchParams
 
   const tabs: { id: TabPanol; label: string; n?: number }[] = admin
@@ -60,7 +62,7 @@ export default async function PanolPage({ searchParams }: { searchParams: Promis
                 <KpiCell label="Combustible" valor={combustible.length ? combustible.map((c) => `${NUM.format(c.disponible)} L`).join(" · ") : "—"} sub={combustible.map((c) => c.nombre).join(" · ") || "dalo de alta como Combustible"} />
               </KpiStrip>
             )}
-            <PanolVista data={data} tab={tab} admin={admin} userId={g.session.user.id} />
+            <PanolVista data={data} tab={tab} admin={admin} gestionaPedidos={gestionaPedidos} userId={g.session.user.id} />
           </>
         )}
       </Pagina>

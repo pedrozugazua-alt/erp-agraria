@@ -34,6 +34,7 @@ function camposDestino(destino: string): {
     case "__comedor__":     return { ...base, es_comedor: true }
     case "__kiosco__":      return { ...base, destino_especial: "kiosco" }
     case "__cooperadora__": return { ...base, destino_especial: "cooperadora" }
+    case "__proyecto__":    return { ...base, destino_especial: "proyecto" }
     default:
       if (destino?.startsWith(ENTORNO_PREFIX)) return { ...base, entorno_destino_id: destino.slice(ENTORNO_PREFIX.length) || null }
       return { ...base, cliente_id: destino || null }  // uuid de cliente

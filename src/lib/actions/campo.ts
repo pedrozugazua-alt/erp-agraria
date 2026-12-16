@@ -140,7 +140,7 @@ export async function cosechar(i: { entornoId: string; campanaId: string; fecha:
       rows.push({
         escuela_id: c.escuelaId, entorno_id: i.entornoId, ciclo_lectivo_id: ciclo, fecha: i.fecha, producto: especie, unidad: "kg",
         cliente_id: clienteId, es_comedor: l.clave === "comedor", es_stock: l.clave === "stock", es_descarte: l.clave === "descarte",
-        destino_especial: l.clave === "kiosco" ? "kiosco" : l.clave === "cooperadora" ? "cooperadora" : null,
+        destino_especial: l.clave === "kiosco" || l.clave === "cooperadora" || l.clave === "proyecto" ? l.clave : null,
         entorno_destino_id: l.clave.startsWith("entorno:") ? l.clave.slice(8) : null,
         cantidad: l.cantidad, precio_unitario: l.precioUnitario, observaciones: `[g:${g}] Cosecha`,
       })

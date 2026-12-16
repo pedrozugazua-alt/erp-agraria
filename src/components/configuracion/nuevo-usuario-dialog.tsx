@@ -11,7 +11,7 @@ import { crearUsuarioConRol } from "@/lib/actions/configuracion"
 import { useFormDialog } from "@/hooks/use-form-dialog"
 import { ROL_LABELS, ROLES_ASIGNABLES } from "@/lib/nav"
 
-export function NuevoUsuarioDialog() {
+export function NuevoUsuarioDialog({ soloDocente = false }: { soloDocente?: boolean } = {}) {
   const [result, action, pending] = useActionState(crearUsuarioConRol, null)
   const { open, setOpen, formKey } = useFormDialog(result, pending, "Usuario creado correctamente")
   const [showPassword, setShowPassword] = useState(false)
@@ -80,7 +80,7 @@ export function NuevoUsuarioDialog() {
             <p className="text-[10px] text-muted-foreground">El usuario puede cambiarla después de iniciar sesión.</p>
           </div>
 
-          <div className="space-y-1">
+          {soloDocente ? <input type="hidden" name="rol" value="docente" /> : <div className="space-y-1">
             <Label className="text-xs font-medium text-foreground">Rol <span className="text-red-500">*</span></Label>
             <Select name="rol" required>
               <SelectTrigger className="border-border">
@@ -92,7 +92,7 @@ export function NuevoUsuarioDialog() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </div>}
 
           {result?.error && (
             <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded border border-red-200">{result.error}</p>

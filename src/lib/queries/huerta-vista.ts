@@ -16,7 +16,7 @@ export interface ItemHuerta {
   fechaCierre: string | null
   observaciones: string | null
 }
-export interface CosechaHuerta { id: string; cultivoId: string; especie: string; fecha: string; kg: number; destinos: { label: string; cantidad: number; precio: number | null }[] }
+export interface CosechaHuerta { id: string; cultivoId: string; especie: string; fecha: string; kg: number; precioKg: number | null; destinos: { label: string; cantidad: number; precio: number | null }[] }
 export interface VentaPlantas { grupo: string; cultivoId: string | null; especie: string; fecha: string; cantidad: number; destinos: { label: string; cantidad: number; precio: number | null }[] }
 export interface LaborHuerta { id: string; cultivoId: string | null; especie: string | null; fecha: string; tipo: string; descripcion: string; insumo: string | null; cantidad: string | null }
 
@@ -61,7 +61,7 @@ export async function getHuertaVista(escuelaId: string, entorno: { id: string; n
   const nombreCliente = new Map(((cli.data ?? []) as { id: string; nombre: string }[]).map((c) => [c.id, c.nombre]))
   const nombreEntorno = new Map(((ent.data ?? []) as { id: string; nombre: string }[]).map((e) => [e.id, e.nombre]))
   const label = (d: Dist) => d.es_comedor ? "Comedor" : d.es_stock ? "Queda en el entorno" : d.es_descarte ? "Descarte"
-    : d.destino_especial === "kiosco" ? "Kiosco" : d.destino_especial === "cooperadora" ? "Cooperadora"
+    : d.destino_especial === "kiosco" ? "Kiosco" : d.destino_especial === "cooperadora" ? "Cooperadora" : d.destino_especial === "proyecto" ? "Proyecto"
     : d.entorno_destino_id ? nombreEntorno.get(d.entorno_destino_id) ?? "Otro entorno"
     : d.cliente_id ? nombreCliente.get(d.cliente_id) ?? "Cliente" : "—"
   const grupo = (o: string | null) => o?.match(/\[g:([a-z0-9]+)\]/)?.[1] ?? null
@@ -71,12 +71,13 @@ export async function getHuertaVista(escuelaId: string, entorno: { id: string; n
 
   // Cosechas (huerta y monte frutal), con sus destinos por la marca de grupo
   const { data: ks } = items.length
-    ? await sb.from("huerta_cosechas").select("id, cultivo_id, fecha, kg_cosechados, observaciones").in("cultivo_id", items.map((i) => i.id)).order("fecha", { ascending: false })
+    ? await sb.from("huerta_cosechas").select("id, cultivo_id, fecha, kg_cosechados, precio_kg, observaciones").in("cultivo_id", items.map((i) => i.id)).order("fecha", { ascending: false })
     : { data: [] }
-  const cosechas: CosechaHuerta[] = ((ks ?? []) as { id: string; cultivo_id: string; fecha: string; kg_cosechados: number; observaciones: string | null }[]).map((k) => {
+  const cosechas: CosechaHuerta[] = ((ks ?? []) as { id: string; cultivo_id: string; fecha: string; kg_cosechados: number; precio_kg: number | null; observaciones: string | null }[]).map((k) => {
     const g = grupo(k.observaciones)
     return {
       id: k.id, cultivoId: k.cultivo_id, especie: especiePor.get(k.cultivo_id) ?? "—", fecha: k.fecha, kg: Number(k.kg_cosechados),
+      precioKg: k.precio_kg != null ? Number(k.precio_kg) : null,
       destinos: (g ? porGrupo.get(g) ?? [] : []).map((d) => ({ label: label(d), cantidad: Number(d.cantidad), precio: d.precio_unitario })),
     }
   })

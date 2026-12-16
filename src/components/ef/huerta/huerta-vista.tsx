@@ -195,7 +195,7 @@ function Cosechas({ data, entornoId, puedeEditar }: { data: HuertaVistaData; ent
           {data.cosechas.map((k) => (
             <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-bold text-foreground">{k.especie} · {NUM.format(k.kg)} kg</p>
+                <p className="text-[15px] font-bold text-foreground">{k.especie} · {NUM.format(k.kg)} kg{k.precioKg != null && <span className="ml-1 text-[13px] font-semibold text-muted-foreground">· {ARS.format(k.precioKg)}/kg = {ARS.format(k.precioKg * k.kg)}</span>}</p>
                 <p className="text-[13px] text-muted-foreground">
                   {fmtFecha(k.fecha)}{k.destinos.length ? " · " + k.destinos.map((d) => `${d.label} ${NUM.format(d.cantidad)} kg${d.precio ? ` (${ARS.format(d.precio * d.cantidad)})` : ""}`).join(" · ") : " · sin destino"}
                 </p>
@@ -219,9 +219,10 @@ function CosechaDialog({ data, entornoId }: { data: HuertaVistaData; entornoId: 
   const [cultivoId, setCultivoId] = useState(vivos[0]?.id ?? "")
   const [fecha, setFecha] = useState(hoyISO())
   const [kg, setKg] = useState("")
+  const [precio, setPrecio] = useState("")
   const [lineas, setLineas] = useState<LineaDestinoUI[]>([])
   const { pending, correr } = useAccion()
-  const reset = () => { setKg(""); setLineas([]); setFecha(hoyISO()) }
+  const reset = () => { setKg(""); setPrecio(""); setLineas([]); setFecha(hoyISO()) }
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset() }}>
       <DialogTrigger render={<button type="button" disabled={!vivos.length} className={BOTON_PRINCIPAL}><Plus className="size-4" /> Anotar cosecha</button>} />
@@ -237,12 +238,16 @@ function CosechaDialog({ data, entornoId }: { data: HuertaVistaData; entornoId: 
             <Campo label="Fecha"><input type="date" max={hoyISO()} value={fecha} onChange={(e) => setFecha(e.target.value)} className={CAMPO} /></Campo>
             <Campo label="¿Cuántos kg?"><input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} className={CAMPO} /></Campo>
           </div>
+          <Campo label="Precio por kg (opcional)">
+            <input inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="$ por kg" className={CAMPO} />
+          </Campo>
+          {(num(precio) ?? 0) > 0 && (num(kg) ?? 0) > 0 && <p className="-mt-1 text-xs text-muted-foreground">Vale {ARS.format((num(precio) ?? 0) * (num(kg) ?? 0))} en total. Los destinos sin precio toman este.</p>}
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-semibold text-foreground">¿A dónde fue?</span>
             <DestinosEditor opciones={data.destinos} lineas={lineas} onChange={setLineas} total={num(kg) ?? 0} unidad="kg" etiquetaPrecio="$ por kg" />
           </div>
           <button type="button" disabled={pending} className={cn(BOTON_PRINCIPAL, "h-12 text-base")}
-            onClick={() => correr(() => cosecharHuerta({ entornoId, variante: data.variante, cultivoId, fecha, kg: num(kg) ?? 0, destinos: lineasAPayload(lineas) }), "Cosecha anotada", () => { setOpen(false); reset() })}>
+            onClick={() => correr(() => cosecharHuerta({ entornoId, variante: data.variante, cultivoId, fecha, kg: num(kg) ?? 0, precioKg: num(precio), destinos: lineasAPayload(lineas) }), "Cosecha anotada", () => { setOpen(false); reset() })}>
             {pending ? "Guardando…" : "Guardar cosecha"}
           </button>
         </div>

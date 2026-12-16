@@ -129,7 +129,7 @@ export default async function CalificacionesPage({
 
   // Planilla de una materia: todos los cuatrimestres + intensificación
   let planilla: {
-    notas: Record<string, number | null>; intensif: Record<string, number | null>
+    notas: Record<string, number | null>; intensif: Record<string, number | "ausente" | null>
     avances: Record<string, { valoracion: string | null; observaciones: string | null }>
     faltas: Record<string, number>; recursa: Record<string, boolean>
     lista: { id: string; nombre: string; apellido: string; curso: string | null }[]
@@ -162,7 +162,7 @@ export default async function CalificacionesPage({
     const ids = lista.map((a) => a.id)
     const [cal, inte, ava, alu, mens, dia] = await Promise.all([
       sb.from("calificaciones").select("alumno_id, periodo_id, nota").eq("curso_id", cursoId).eq("materia_id", materiaId),
-      sb.from("intensificaciones").select("alumno_id, instancia, nota").eq("ciclo_lectivo_id", ciclo.id).eq("materia_id", materiaId),
+      sb.from("intensificaciones").select("alumno_id, instancia, nota, resultado").eq("ciclo_lectivo_id", ciclo.id).eq("materia_id", materiaId),
       sb.from("notas_avance").select("alumno_id, instancia, valoracion, observaciones").eq("curso_id", cursoId).eq("materia_id", materiaId),
       ids.length ? sb.from("alumnos").select("id, condicion_academica").in("id", ids) : Promise.resolve({ data: [] }),
       ids.length ? sb.from("inasistencias_mensuales").select("alumno_id, mes, faltas").eq("ciclo_lectivo_id", ciclo.id).in("alumno_id", ids) : Promise.resolve({ data: [] }),
@@ -192,7 +192,7 @@ export default async function CalificacionesPage({
     }
     planilla = {
       notas: Object.fromEntries(((cal.data ?? []) as { alumno_id: string; periodo_id: string; nota: number | null }[]).map((c) => [`${c.alumno_id}__${c.periodo_id}`, c.nota])),
-      intensif: Object.fromEntries(((inte.data ?? []) as { alumno_id: string; instancia: string; nota: number | null }[]).map((c) => [`${c.alumno_id}__${c.instancia}`, c.nota])),
+      intensif: Object.fromEntries(((inte.data ?? []) as { alumno_id: string; instancia: string; nota: number | null; resultado: string | null }[]).map((c) => [`${c.alumno_id}__${c.instancia}`, c.nota ?? (c.resultado === "ausente" ? "ausente" as const : null)])),
       avances: Object.fromEntries(((ava.data ?? []) as { alumno_id: string; instancia: string; valoracion: string | null; observaciones: string | null }[]).map((c) => [`${c.alumno_id}__${c.instancia}`, { valoracion: c.valoracion, observaciones: c.observaciones }])),
       faltas, recursa, lista, quitados: quitados.map((a) => ({ id: a.id, nombre: a.nombre, apellido: a.apellido })), candidatos,
     }

@@ -53,7 +53,7 @@ export async function getContextoCarga(
       .eq("entorno_id", entorno.id).eq("producto", cfg.producto)
       .gte("fecha", hace90.toLocaleDateString("en-CA")).order("fecha", { ascending: false }).range(d, h)).catch(() => []),
     sb.from("clientes").select("id, nombre, activo").eq("escuela_id", escuelaId).order("nombre"),
-    sb.from("entornos").select("id, nombre").eq("escuela_id", escuelaId).neq("id", entorno.id).order("nombre"),
+    sb.from("entornos").select("id, nombre").eq("escuela_id", escuelaId).eq("activo", true).neq("id", entorno.id).order("nombre"),
     sb.from(cfg.tabla).select(`id, fecha, ${cfg.colAnimales}`).eq("entorno_id", entorno.id).order("fecha", { ascending: false }).limit(120),
     tipo === "postura"
       ? sb.from("postura_animales").select("id", { count: "exact", head: true }).eq("entorno_id", entorno.id).eq("activo", true).eq("categoria", "en_postura")

@@ -161,7 +161,7 @@ export async function registrarProduccion(
   // Distribuciones inline — si no hay líneas, va todo a stock del entorno
   const fecha = (formData.get("fecha") as string) || new Date().toISOString().split("T")[0]
   const lineasStr = formData.get("distribuciones_lineas") as string
-  type Linea = { es_descarte: boolean; es_stock: boolean; es_comedor: boolean; es_kiosco?: boolean; es_cooperadora?: boolean; entorno_destino_id?: string | null; cliente_id: string | null; nuevo_nombre: string | null; cantidad: number; precio_unitario: number | null }
+  type Linea = { es_descarte: boolean; es_stock: boolean; es_comedor: boolean; es_kiosco?: boolean; es_cooperadora?: boolean; es_proyecto?: boolean; entorno_destino_id?: string | null; cliente_id: string | null; nuevo_nombre: string | null; cantidad: number; precio_unitario: number | null }
   let lineas: Linea[] = []
   try { lineas = lineasStr ? JSON.parse(lineasStr) : [] } catch (_) { /* ignorar */ }
   const validas = lineas.filter((l) => l.cantidad > 0)
@@ -182,14 +182,14 @@ export async function registrarProduccion(
     const rows = await Promise.all(
       validas.map(async (l) => {
         let clienteId = l.cliente_id
-        const esEspecial = l.es_descarte || l.es_stock || l.es_comedor || l.es_kiosco || l.es_cooperadora || !!l.entorno_destino_id
+        const esEspecial = l.es_descarte || l.es_stock || l.es_comedor || l.es_kiosco || l.es_cooperadora || l.es_proyecto || !!l.entorno_destino_id
         if (!clienteId && l.nuevo_nombre && !esEspecial) {
           const { data } = await supabase.from("clientes").insert({
             escuela_id: escuelaId, nombre: l.nuevo_nombre, tipo: "otro", activo: true,
           }).select("id").single()
           clienteId = (data as { id: string } | null)?.id ?? null
         }
-        const destinoEspecial = l.es_kiosco ? "kiosco" : l.es_cooperadora ? "cooperadora" : null
+        const destinoEspecial = l.es_kiosco ? "kiosco" : l.es_cooperadora ? "cooperadora" : l.es_proyecto ? "proyecto" : null
         return { escuela_id: escuelaId, entorno_id: entornoId, ciclo_lectivo_id: cicloId || null, fecha, producto: "Leche", unidad: "L", cliente_id: clienteId, es_descarte: l.es_descarte, es_stock: l.es_stock ?? false, es_comedor: l.es_comedor ?? false, destino_especial: destinoEspecial, entorno_destino_id: l.entorno_destino_id ?? null, cantidad: l.cantidad, precio_unitario: l.precio_unitario }
       })
     )

@@ -31,7 +31,7 @@ export interface MateriaEstadoRow {
   /** valoración por instancia de avance (1er_avance / 2do_avance) del ciclo activo */
   avances: Record<string, Valoracion>
   /** notas de intensificación del ciclo activo: 1c / 2c / diciembre / febrero */
-  intensif: Record<string, number | null>
+  intensif: Record<string, number | "ausente" | null>
   /** materia global (agrupa componentes; sus notas son el promedio) */
   es_global: boolean
   /** nombre de la materia global de la que es componente (si aplica) */
@@ -151,17 +151,17 @@ export async function getMateriasEstadoAlumno(
   }
 
   // Intensificaciones del ciclo (1c / 2c / diciembre / febrero): materia_id -> instancia -> nota
-  const intensifPorMateria = new Map<string, Record<string, number | null>>()
+  const intensifPorMateria = new Map<string, Record<string, number | "ausente" | null>>()
   if (cicloId) {
     const { data: it } = await supabase
       .from("intensificaciones")
-      .select("materia_id, instancia, nota")
+      .select("materia_id, instancia, nota, resultado")
       .eq("alumno_id", alumnoId)
       .eq("ciclo_lectivo_id", cicloId)
-    for (const x of (it ?? []) as { materia_id: string; instancia: string; nota: number | null }[]) {
+    for (const x of (it ?? []) as { materia_id: string; instancia: string; nota: number | null; resultado: string | null }[]) {
       let r = intensifPorMateria.get(x.materia_id)
       if (!r) { r = {}; intensifPorMateria.set(x.materia_id, r) }
-      r[x.instancia] = x.nota
+      r[x.instancia] = x.nota ?? (x.resultado === "ausente" ? "ausente" : null)
     }
   }
 

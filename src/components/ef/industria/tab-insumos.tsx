@@ -1,12 +1,13 @@
 "use client"
 
-import { useState, useActionState } from "react"
+import { useState, useActionState, useTransition } from "react"
+import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { useFormDialog } from "@/hooks/use-form-dialog"
-import { registrarCompraInsumo } from "@/lib/actions/industria"
+import { registrarCompraInsumo, editarCompraInsumo, eliminarCompraInsumo } from "@/lib/actions/industria"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Plus, X } from "lucide-react"
+import { Plus, X, Pencil, Trash2 } from "lucide-react"
 import type { CompraInsumo } from "@/lib/queries/industria"
 import type { StockItem } from "./tab-recetas"
 import { BOTON_PRINCIPAL } from "@/components/ui/molde"
@@ -20,11 +21,14 @@ type Item = { id: number; concepto: string; cantidad: string; unidad: string; pr
 let nid = 1
 const emptyItem = (): Item => ({ id: nid++, concepto: "", cantidad: "", unidad: "unidades", precio: "" })
 
-function NuevaCompraDialog({ entornoId }: { entornoId: string }) {
-  const [result, action, pending] = useActionState(registrarCompraInsumo, null)
-  const { open, setOpen, formKey } = useFormDialog(result, pending, "Compra registrada")
+function NuevaCompraDialog({ entornoId, compra }: { entornoId: string; compra?: CompraInsumo }) {
+  const [result, action, pending] = useActionState(compra ? editarCompraInsumo : registrarCompraInsumo, null)
+  const { open, setOpen, formKey } = useFormDialog(result, pending, compra ? "Compra corregida" : "Compra registrada")
   const router = useRouter()
-  const [items, setItems] = useState<Item[]>([emptyItem()])
+  const desdeCompra = (): Item[] => compra?.items.length
+    ? compra.items.map((i) => ({ id: nid++, concepto: i.concepto, cantidad: String(i.cantidad), unidad: i.unidad ?? "unidades", precio: i.precio_unitario ? String(i.precio_unitario) : "" }))
+    : [emptyItem()]
+  const [items, setItems] = useState<Item[]>(desdeCompra)
   const set = (id: number, k: keyof Item, v: string) => setItems((p) => p.map((x) => (x.id === id ? { ...x, [k]: v } : x)))
 
   const itemsJSON = JSON.stringify(
@@ -34,26 +38,29 @@ function NuevaCompraDialog({ entornoId }: { entornoId: string }) {
   const total = items.reduce((s, i) => s + (Number(i.cantidad.replace(",", ".")) || 0) * (Number(i.precio.replace(",", ".")) || 0), 0)
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setItems([emptyItem()]); router.refresh() } }}>
-      <DialogTrigger render={<button type="button" className={BOTON_PRINCIPAL}><Plus className="size-4" /> Registrar compra</button>} />
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setItems(desdeCompra()); router.refresh() } }}>
+      <DialogTrigger render={compra
+        ? <button type="button" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" title="Corregir compra" aria-label="Corregir compra"><Pencil className="size-4" /></button>
+        : <button type="button" className={BOTON_PRINCIPAL}><Plus className="size-4" /> Registrar compra</button>} />
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader><DialogTitle>Compra de insumos</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{compra ? "Corregir compra de insumos" : "Compra de insumos"}</DialogTitle></DialogHeader>
         <form key={formKey} action={action} className="flex flex-col gap-4">
           <input type="hidden" name="entorno_id" value={entornoId} />
+          {compra && <input type="hidden" name="compra_id" value={compra.id} />}
           <input type="hidden" name="items" value={itemsJSON} />
 
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5"><span className="text-sm font-semibold">Fecha</span>
-              <input type="date" name="fecha" defaultValue={hoyISO()} max={hoyISO()} className={CAMPO} /></label>
+              <input type="date" name="fecha" defaultValue={compra?.fecha ?? hoyISO()} max={hoyISO()} className={CAMPO} /></label>
             <label className="flex flex-col gap-1.5"><span className="text-sm font-semibold">Proveedor <span className="font-normal text-muted-foreground">(opcional)</span></span>
-              <input name="proveedor_nombre" className={CAMPO} /></label>
+              <input name="proveedor_nombre" defaultValue={compra?.contraparte_nombre ?? ""} className={CAMPO} /></label>
             <label className="flex flex-col gap-1.5"><span className="text-sm font-semibold">Medio de pago</span>
-              <select name="medio_pago" className={CAMPO}>
+              <select name="medio_pago" defaultValue={compra?.medio_pago ?? "efectivo"} className={CAMPO}>
                 <option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option>
                 <option value="cheque">Cheque</option><option value="tarjeta">Tarjeta</option>
               </select></label>
             <label className="flex flex-col gap-1.5"><span className="text-sm font-semibold">Estado</span>
-              <select name="estado" className={CAMPO}><option value="pagado">Pagado</option><option value="pendiente">Pendiente</option></select></label>
+              <select name="estado" defaultValue={compra?.estado ?? "pagado"} className={CAMPO}><option value="pagado">Pagado</option><option value="pendiente">Pendiente</option></select></label>
           </div>
 
           <section className="flex flex-col gap-2">
@@ -77,13 +84,26 @@ function NuevaCompraDialog({ entornoId }: { entornoId: string }) {
           {total > 0 && <p className="rounded-xl bg-muted px-3 py-2 text-sm">Total: <b>{ARS.format(total)}</b></p>}
 
           <label className="flex flex-col gap-1.5"><span className="text-sm font-semibold">Observaciones <span className="font-normal text-muted-foreground">(opcional)</span></span>
-            <input name="observaciones" className={CAMPO} /></label>
+            <input name="observaciones" defaultValue={compra?.observaciones && compra.observaciones !== "Compra de insumos" ? compra.observaciones : ""} className={CAMPO} /></label>
 
           {result?.error && <p className="rounded-xl bg-danger-muted px-3 py-2 text-sm font-semibold text-danger">{result.error}</p>}
-          <button type="submit" disabled={pending} className={cn(BOTON_PRINCIPAL, "h-12 text-base")}>{pending ? "Guardando…" : "Registrar compra"}</button>
+          <button type="submit" disabled={pending} className={cn(BOTON_PRINCIPAL, "h-12 text-base")}>{pending ? "Guardando…" : compra ? "Guardar corrección" : "Registrar compra"}</button>
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function BorrarCompra({ id }: { id: string }) {
+  const [pending, start] = useTransition()
+  const router = useRouter()
+  return (
+    <button type="button" disabled={pending} title="Borrar compra" aria-label="Borrar compra"
+      onClick={() => {
+        if (!confirm("¿Borrar esta compra? Se saca del stock lo que había entrado y se quita de la caja.")) return
+        start(async () => { const r = await eliminarCompraInsumo(id); if (r?.error) toast.error(r.error); else { toast.success("Compra borrada"); router.refresh() } })
+      }}
+      className="rounded-lg p-1.5 text-muted-foreground hover:bg-danger-muted hover:text-danger"><Trash2 className="size-4" /></button>
   )
 }
 
@@ -135,6 +155,7 @@ export function TabInsumos({ compras, stock, entornoId, precios = {} }: { compra
                 <TableHead className="text-xs text-muted-foreground font-medium">Insumos</TableHead>
                 <TableHead className="text-xs text-muted-foreground font-medium hidden sm:table-cell">Proveedor</TableHead>
                 <TableHead className="text-xs text-muted-foreground font-medium text-right">Total</TableHead>
+                <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -144,6 +165,7 @@ export function TabInsumos({ compras, stock, entornoId, precios = {} }: { compra
                   <TableCell className="text-sm text-foreground">{c.items.map((i) => i.concepto).join(", ") || "—"}</TableCell>
                   <TableCell className="text-xs text-muted-foreground hidden sm:table-cell">{c.contraparte_nombre ?? "—"}</TableCell>
                   <TableCell className="text-sm font-mono font-semibold text-right text-info">{ARS.format(c.total)}</TableCell>
+                  <TableCell className="text-right"><span className="inline-flex items-center gap-0.5"><NuevaCompraDialog entornoId={entornoId} compra={c} /><BorrarCompra id={c.id} /></span></TableCell>
                 </TableRow>
               ))}
             </TableBody>

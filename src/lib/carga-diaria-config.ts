@@ -58,7 +58,7 @@ export const tipoPorEntorno = (entornoTipo: string): TipoCarga | null =>
 
 /**
  * Destino de una salida, como clave estable:
- *  comedor | kiosco | cooperadora | stock | descarte | cliente:<id> | entorno:<id> | nuevo
+ *  comedor | kiosco | cooperadora | proyecto | stock | descarte | cliente:<id> | entorno:<id> | nuevo
  */
 export type ClaveDestino = string
 
@@ -83,6 +83,7 @@ export const DESTINOS_FIJOS: { clave: ClaveDestino; label: string }[] = [
   { clave: "comedor", label: "Comedor" },
   { clave: "kiosco", label: "Kiosco" },
   { clave: "cooperadora", label: "Cooperadora" },
+  { clave: "proyecto", label: "Proyecto" },
   { clave: "stock", label: "Queda en el entorno" },
   { clave: "descarte", label: "Descarte" },
 ]
@@ -97,6 +98,7 @@ export function claveDeDistribucion(d: {
   if (d.es_descarte) return "descarte"
   if (d.destino_especial === "kiosco") return "kiosco"
   if (d.destino_especial === "cooperadora") return "cooperadora"
+  if (d.destino_especial === "proyecto") return "proyecto"
   if (d.entorno_destino_id) return `entorno:${d.entorno_destino_id}`
   if (d.cliente_id) return `cliente:${d.cliente_id}`
   return null

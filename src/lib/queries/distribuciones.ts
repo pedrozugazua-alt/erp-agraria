@@ -39,6 +39,7 @@ export function resolverDestino(d: {
   if (d.es_comedor) return { label: "Comedor", tipo: "comedor" }
   if (d.destino_especial === "kiosco") return { label: "Kiosco", tipo: "kiosco" }
   if (d.destino_especial === "cooperadora") return { label: "Cooperadora", tipo: "cooperadora" }
+  if (d.destino_especial === "proyecto") return { label: "Proyecto", tipo: "proyecto" }
   if (d.es_stock) return { label: "A stock", tipo: "stock" }
   if (d.cliente_nombre) {
     // Unifica los destinos especiales que además existen como cliente: si alguien

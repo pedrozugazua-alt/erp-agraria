@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { gate } from "@/lib/auth/gate"
-import { editarModulo } from "@/lib/permisos"
+import { editarModulo, SUPERROLES } from "@/lib/permisos"
 import { PANOL_ADMIN_POR_DEFECTO } from "@/lib/nav"
 import type { CategoriaPanol } from "@/lib/queries/panol"
 
@@ -11,6 +11,9 @@ type R = { error?: string }
 const listo = (): R => { revalidatePath("/panol"); return {} }
 const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" })
 const SIN_PERMISO = { error: "Solo los pañoleros, jefes de área y dirección administran el pañol" }
+const SOLO_PANOLERO = { error: "Los pedidos los responde el pañolero" }
+/** La migración 20261216 todavía no se corrió (falta una columna nueva). */
+const faltaColumna = (e: { message?: string } | null) => !!e?.message && /column|schema cache/i.test(e.message)
 
 /** Contexto: sesión, escuela y si administra el pañol (matriz de Permisos, módulo "panol"). */
 async function ctx() {
@@ -18,7 +21,9 @@ async function ctx() {
   const sb = await createClient()
   const admin = editarModulo("panol", g.rol, g.permisos, PANOL_ADMIN_POR_DEFECTO)
   const nombre = g.session.profile ? `${g.session.profile.apellido}, ${g.session.profile.nombre}` : g.session.user.email ?? "—"
-  return { sb, escuelaId: g.escuelaId, userId: g.session.user.id, admin, puedeVer: g.puedeVer, nombre }
+  // Los pedidos los gestiona solo el pañolero (y dirección)
+  const gestionaPedidos = g.rol === "panolero" || SUPERROLES.includes(g.rol)
+  return { sb, escuelaId: g.escuelaId, userId: g.session.user.id, admin, gestionaPedidos, puedeVer: g.puedeVer, nombre }
 }
 const fechaHora = (f: string | null | undefined) => {
   if (!f) return new Date().toISOString()
@@ -31,6 +36,7 @@ const fechaHora = (f: string | null | undefined) => {
 export async function guardarItemPanol(i: {
   id?: string | null; nombre: string; categoria: CategoriaPanol; unidad: string; estado: string | null
   stockMinimo: number | null; ubicacion: string; observaciones: string; cantidadInicial: number | null
+  panol?: 1 | 2
 }): Promise<R> {
   const c = await ctx(); if (!c.admin) return SIN_PERMISO
   if (!i.nombre.trim()) return { error: "Poné el nombre" }
@@ -39,11 +45,15 @@ export async function guardarItemPanol(i: {
     retornable: i.categoria === "herramienta", estado: i.categoria === "herramienta" ? i.estado : null,
     stock_minimo: i.stockMinimo, ubicacion: i.ubicacion.trim() || null, observaciones: i.observaciones.trim() || null,
   }
+  const conPanol = i.panol ? { ...datos, panol: i.panol } : datos
   if (i.id) {
-    const { error } = await c.sb.from("panol_items").update(datos).eq("id", i.id).eq("escuela_id", c.escuelaId)
+    let { error } = await c.sb.from("panol_items").update(conPanol).eq("id", i.id).eq("escuela_id", c.escuelaId)
+    if (faltaColumna(error)) ({ error } = await c.sb.from("panol_items").update(datos).eq("id", i.id).eq("escuela_id", c.escuelaId))
     return error ? { error: error.message } : listo()
   }
-  const { data, error } = await c.sb.from("panol_items").insert({ ...datos, escuela_id: c.escuelaId }).select("id").single()
+  let { data, error } = await c.sb.from("panol_items").insert({ ...conPanol, escuela_id: c.escuelaId }).select("id").single()
+  if (faltaColumna(error)) ({ data, error } = await c.sb.from("panol_items").insert({ ...datos, escuela_id: c.escuelaId }).select("id").single())
+  if (!data) return { error: error?.message ?? "No se pudo guardar" }
   if (error) return { error: error.message }
   if (i.cantidadInicial && i.cantidadInicial > 0) {
     await c.sb.from("panol_movimientos").insert({ escuela_id: c.escuelaId, item_id: data.id, tipo: "alta", cantidad: i.cantidadInicial, observaciones: "Alta en el pañol", registrado_por: c.userId })
@@ -73,17 +83,24 @@ export async function ajustarItemPanol(id: string, contado: number, disponibleAc
 export async function registrarRetiro(i: {
   persona: string; personaUserId: string | null; entornoId: string | null; fecha: string
   lineas: { itemId: string; cantidad: number }[]; observaciones: string; pedidoId?: string | null
+  /** Destino que no es un entorno: Edificio principal, Cocina, Residencias… */
+  destino?: string | null
 }): Promise<R> {
   const c = await ctx(); if (!c.admin) return SIN_PERMISO
   if (!i.persona.trim()) return { error: "Poné quién retira" }
   const fecha = fechaHora(i.fecha); if (!fecha) return { error: "La fecha no puede ser futura" }
   const lineas = i.lineas.filter((l) => l.itemId && l.cantidad > 0)
   if (!lineas.length) return { error: "Elegí qué se retira y cuánto" }
-  const { error } = await c.sb.from("panol_movimientos").insert(lineas.map((l) => ({
+  const filas = (conDestino: boolean) => lineas.map((l) => ({
     escuela_id: c.escuelaId, item_id: l.itemId, tipo: "retiro", cantidad: l.cantidad, fecha,
     persona: i.persona.trim(), persona_user_id: i.personaUserId, entorno_id: i.entornoId,
-    observaciones: i.observaciones.trim() || null, pedido_id: i.pedidoId ?? null, registrado_por: c.userId,
-  })))
+    ...(conDestino ? { destino: i.destino || null } : {}),
+    // Sin la columna nueva, el destino queda escrito en las observaciones
+    observaciones: (conDestino || !i.destino ? i.observaciones.trim() : [`Para ${i.destino}`, i.observaciones.trim()].filter(Boolean).join(" · ")) || null,
+    pedido_id: i.pedidoId ?? null, registrado_por: c.userId,
+  }))
+  let { error } = await c.sb.from("panol_movimientos").insert(filas(true))
+  if (faltaColumna(error)) ({ error } = await c.sb.from("panol_movimientos").insert(filas(false)))
   return error ? { error: error.message } : listo()
 }
 
@@ -173,14 +190,14 @@ export async function crearPedidoPanol(i: { entornoId: string | null; fechaNeces
 }
 
 export async function resolverPedidoPanol(id: string, estado: "aprobado" | "rechazado" | "pendiente", respuesta: string): Promise<R> {
-  const c = await ctx(); if (!c.admin) return SIN_PERMISO
+  const c = await ctx(); if (!c.gestionaPedidos) return SOLO_PANOLERO
   const { error } = await c.sb.from("panol_pedidos").update({ estado, respuesta: respuesta.trim() || null, resuelto_por: c.userId, resuelto_at: new Date().toISOString() }).eq("id", id).eq("escuela_id", c.escuelaId)
   return error ? { error: error.message } : listo()
 }
 
 /** Entregar: lo que está en el inventario sale como retiro a nombre de quien lo pidió. */
 export async function entregarPedidoPanol(id: string): Promise<R> {
-  const c = await ctx(); if (!c.admin) return SIN_PERMISO
+  const c = await ctx(); if (!c.gestionaPedidos) return SOLO_PANOLERO
   const { data } = await c.sb.from("panol_pedidos").select("solicitante_id, solicitante_nombre, entorno_id, estado, panol_pedido_items(item_id, cantidad)").eq("id", id).maybeSingle()
   const p = data as { solicitante_id: string | null; solicitante_nombre: string | null; entorno_id: string | null; estado: string; panol_pedido_items: { item_id: string | null; cantidad: number }[] } | null
   if (!p) return { error: "No se encontró el pedido" }
@@ -203,7 +220,23 @@ export async function cancelarPedidoPanol(id: string): Promise<R> {
   const { data } = await c.sb.from("panol_pedidos").select("solicitante_id, estado").eq("id", id).maybeSingle()
   const p = data as { solicitante_id: string | null; estado: string } | null
   if (!p) return { error: "No se encontró el pedido" }
-  if (!c.admin && (p.solicitante_id !== c.userId || p.estado !== "pendiente")) return { error: "Solo se puede cancelar un pedido propio que siga pendiente" }
+  if (!c.gestionaPedidos && (p.solicitante_id !== c.userId || p.estado !== "pendiente")) return { error: "Solo se puede cancelar un pedido propio que siga pendiente" }
   const { error } = await c.sb.from("panol_pedidos").delete().eq("id", id).eq("escuela_id", c.escuelaId)
+  return error ? { error: error.message } : listo()
+}
+
+// ── Responsables de cada pañol ──────────────────────────────────────────
+export async function agregarResponsablePanol(panol: 1 | 2, userId: string): Promise<R> {
+  const c = await ctx(); if (!c.admin) return SIN_PERMISO
+  if (!userId) return { error: "Elegí una persona" }
+  const { error } = await c.sb.from("panol_responsables").insert({ escuela_id: c.escuelaId, panol, user_id: userId })
+  if (faltaColumna(error) || error?.message?.includes("panol_responsables")) return { error: "Falta correr el SQL 20261216_panol_dos_y_responsables.sql en Supabase" }
+  if (error?.code === "23505") return { error: "Ya es responsable de ese pañol" }
+  return error ? { error: error.message } : listo()
+}
+
+export async function quitarResponsablePanol(id: string): Promise<R> {
+  const c = await ctx(); if (!c.admin) return SIN_PERMISO
+  const { error } = await c.sb.from("panol_responsables").delete().eq("id", id).eq("escuela_id", c.escuelaId)
   return error ? { error: error.message } : listo()
 }

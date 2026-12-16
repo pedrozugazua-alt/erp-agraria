@@ -38,7 +38,7 @@ async function insertarDestinos(sb: SB, x: { escuelaId: string; entornoId: strin
     rows.push({
       escuela_id: x.escuelaId, entorno_id: x.entornoId, ciclo_lectivo_id: x.cicloId, fecha: x.fecha, producto: x.producto, unidad: x.unidad,
       cliente_id: clienteId, es_comedor: l.clave === "comedor", es_stock: l.clave === "stock", es_descarte: l.clave === "descarte",
-      destino_especial: l.clave === "kiosco" ? "kiosco" : l.clave === "cooperadora" ? "cooperadora" : null,
+      destino_especial: l.clave === "kiosco" || l.clave === "cooperadora" || l.clave === "proyecto" ? l.clave : null,
       entorno_destino_id: l.clave.startsWith("entorno:") ? l.clave.slice(8) : null,
       cantidad: l.cantidad, precio_unitario: l.clave === "comedor" ? null : l.precioUnitario, observaciones: x.obs,
     })
@@ -116,7 +116,7 @@ export async function cambiarEstadoItemHuerta(entornoId: string, id: string, est
 }
 
 // ── Cosecha (huerta y monte frutal) ────────────────────────────────────
-export async function cosecharHuerta(i: { entornoId: string; variante: VarianteHuerta; cultivoId: string; fecha: string; kg: number; destinos: LineaDestino[] }): Promise<R> {
+export async function cosecharHuerta(i: { entornoId: string; variante: VarianteHuerta; cultivoId: string; fecha: string; kg: number; precioKg?: number | null; destinos: LineaDestino[] }): Promise<R> {
   const c = await ctx(i.entornoId); if (!c) return SIN_PERMISO
   const e = fechaMal(i.fecha); if (e) return { error: e }
   if (!i.cultivoId) return { error: "Elegí qué se cosechó" }
@@ -124,9 +124,12 @@ export async function cosecharHuerta(i: { entornoId: string; variante: VarianteH
   const { data: cu } = await c.sb.from("huerta_cultivos").select("especie").eq("id", i.cultivoId).maybeSingle()
   const especie = (cu as { especie: string } | null)?.especie
   if (!especie) return { error: "No se encontró lo cosechado" }
+  if (i.precioKg != null && !(i.precioKg >= 0)) return { error: "El precio no es válido" }
+  // El precio por kg de la cosecha completa los destinos que no tienen precio propio (menos el comedor, que no paga)
   const lineas = i.destinos.filter((l) => l.cantidad > 0 && l.clave)
+    .map((l) => (l.precioUnitario == null && i.precioKg != null && l.clave !== "comedor" ? { ...l, precioUnitario: i.precioKg } : l))
   const g = Math.random().toString(36).slice(2, 10)
-  const precio = lineas.find((l) => l.precioUnitario != null && l.clave !== "comedor")?.precioUnitario ?? null
+  const precio = i.precioKg ?? lineas.find((l) => l.precioUnitario != null && l.clave !== "comedor")?.precioUnitario ?? null
   const { error } = await c.sb.from("huerta_cosechas").insert({
     escuela_id: c.escuelaId, cultivo_id: i.cultivoId, fecha: i.fecha, kg_cosechados: i.kg, precio_kg: precio, observaciones: `[g:${g}]`,
   })

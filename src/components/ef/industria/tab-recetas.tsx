@@ -85,15 +85,15 @@ function RecetaForm({ entornoId, stock, receta, onDone }: { entornoId: string; s
 
           <section className="flex flex-col gap-2 rounded-2xl border border-border p-3">
             <p className="text-sm font-bold">Una tanda rinde…</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <label className="col-span-1 flex flex-col gap-1"><span className="text-xs text-muted-foreground">Cantidad</span>
                 <input name="rinde" inputMode="decimal" defaultValue={receta?.rinde ?? 1} className={CAMPO} /></label>
               <label className="col-span-1 flex flex-col gap-1"><span className="text-xs text-muted-foreground">Unidad</span>
                 <select name="unidad_resultante" defaultValue={receta?.unidad_resultante ?? "kg"} className={CAMPO}>
                   <option value="kg">kg</option><option value="L">litros</option><option value="unidades">unidades</option>
                 </select></label>
-              <label className="col-span-1 flex flex-col gap-1"><span className="text-xs text-muted-foreground">de</span>
-                <input name="producto_resultante" required defaultValue={receta?.producto_resultante} placeholder="Dulce de leche" className={CAMPO} /></label>
+              {/* El producto que sale es el mismo nombre de la receta (al editar se conserva el que tenía) */}
+              {receta && <input type="hidden" name="producto_resultante" value={receta.producto_resultante} />}
             </div>
           </section>
 

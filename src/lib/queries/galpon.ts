@@ -63,7 +63,7 @@ export async function getGalpon(escuelaId: string, entornoId: string): Promise<G
     ids.length ? sb.from("parrillero_faenas").select("id, lote_id, fecha_faena, cantidad_faenados, peso_canal_total_kg, peso_vivo_total_kg, precio_kg, observaciones").in("lote_id", ids) : vacio,
     sb.from("parrillero_galpones").select("id, nombre").eq("entorno_id", entornoId).order("nombre"),
     sb.from("clientes").select("id, nombre, activo").eq("escuela_id", escuelaId).order("nombre"),
-    sb.from("entornos").select("id, nombre").eq("escuela_id", escuelaId).neq("id", entornoId).order("nombre"),
+    sb.from("entornos").select("id, nombre").eq("escuela_id", escuelaId).eq("activo", true).neq("id", entornoId).order("nombre"),
     sb.from("distribuciones").select("es_comedor, es_stock, es_descarte, destino_especial, entorno_destino_id, cliente_id, precio_unitario").eq("entorno_id", entornoId).eq("producto", "Pollo").gte("fecha", hace).limit(1000),
   ])
   type M = { id: string; lote_id: string; fecha: string; cantidad: number; causa: string | null; observaciones: string | null }

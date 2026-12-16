@@ -109,7 +109,7 @@ export async function getChiquero(escuelaId: string, entornoId: string): Promise
     sb.from("porcinos_sanidad").select("id, animal_id, fecha, tipo, descripcion, producto_veterinario, dosis, observaciones").eq("entorno_id", entornoId).gte("fecha", hace120).order("fecha", { ascending: false }),
     sb.from("porcinos_faenas").select("id, animal_id, fecha, destino, peso_canal_kg, peso_vivo_kg, precio_kg, monto_total, observaciones").eq("entorno_id", entornoId).gte("fecha", hace120).order("fecha", { ascending: false }),
     sb.from("clientes").select("id, nombre, activo").eq("escuela_id", escuelaId).order("nombre"),
-    sb.from("entornos").select("id, nombre").eq("escuela_id", escuelaId).neq("id", entornoId).order("nombre"),
+    sb.from("entornos").select("id, nombre").eq("escuela_id", escuelaId).eq("activo", true).neq("id", entornoId).order("nombre"),
   ])
   const animales = (an.data ?? []) as (Animal & { created_at: string })[]
   const ciclos = (rep.data ?? []) as (Ciclo & { created_at: string })[]

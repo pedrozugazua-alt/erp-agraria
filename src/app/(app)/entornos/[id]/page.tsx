@@ -79,6 +79,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 import type { EntornoConfig } from "@/lib/queries/entornos"
 import { fechaLocal } from "@/lib/utils"
+import { getPedidosPanolEntorno } from "@/lib/queries/panol"
+import { PedidosPanol } from "@/components/panol/panol-vista"
 
 function ConfigResumen({ tipo, config }: { tipo: string; config: EntornoConfig }) {
   const data = config[tipo as keyof EntornoConfig] as Record<string, unknown> | undefined
@@ -138,8 +140,7 @@ export default async function EntornoDetailPage({ params }: { params: Promise<{ 
 
   if (!entorno) notFound()
 
-  // Scope: si el usuario tiene entornos asignados y este no está, no puede entrar
-  if (asignados.length > 0 && !asignados.includes(id)) redirect("/entornos")
+  // Los entornos que no están a su cargo los puede VER, pero no modificar.
 
   // Capa 2 + 3: edita el entorno sólo si tiene permiso de editar Y es responsable
   // del entorno o tiene un rol de conducción (jefe de área / dirección / admin).
@@ -154,7 +155,10 @@ export default async function EntornoDetailPage({ params }: { params: Promise<{ 
       ])
     : [null, [], []]
 
-  const recursosEntorno = await getRecursosEntorno(id).catch(() => [])
+  const [recursosEntorno, pedidosPanol] = await Promise.all([
+    getRecursosEntorno(id).catch(() => []),
+    getPedidosPanolEntorno(activeRole.escuela_id, id).catch(() => ({ listo: false, pedidos: [], items: [] })),
+  ])
 
   const esPorcinos    = entorno.tipo === "porcinos"
   const esTambo       = entorno.tipo === "tambo"
@@ -319,7 +323,7 @@ export default async function EntornoDetailPage({ params }: { params: Promise<{ 
           cicloActivo={cicloActivo}
           responsables={(entorno.entorno_responsables as { profiles: { nombre: string; apellido: string } | null }[])
             .filter((r) => r.profiles).map((r) => `${r.profiles!.nombre} ${r.profiles!.apellido}`)}
-          acciones={tipoPorEntorno(entorno.tipo) ? (
+          acciones={tipoPorEntorno(entorno.tipo) && puedeEditarEnt ? (
             <>
               <NextLink href={`/cargar/${id}/historial`} className={BOTON_SECUNDARIO}>Lo cargado</NextLink>
               <NextLink href={`/cargar/${id}`} className={`${BOTON_PRINCIPAL} md:hidden`}>+ {CARGAS[tipoPorEntorno(entorno.tipo)!].verbo}</NextLink>
@@ -382,7 +386,13 @@ export default async function EntornoDetailPage({ params }: { params: Promise<{ 
 
         {/* Secciones del entorno: agrupadas (Producción / Circulación / Pedagógico).
             Desktop = menú vertical; mobile = selector con grilla. */}
+        {!puedeEditarEnt && (
+          <p className="rounded-xl border border-border bg-muted/60 px-4 py-2.5 text-sm text-muted-foreground">
+            <b className="text-foreground">Solo lectura.</b> Este entorno no está a tu cargo: podés ver todo, pero no cargar ni modificar.
+          </p>
+        )}
         <EntornoTabs
+          soloLectura={!puedeEditarEnt}
           defaultValue={
             esTambo      ? "tambo-produccion"
             : esPorcinos   ? (chiquero ? "chiquero" : "hacienda")
@@ -462,6 +472,7 @@ export default async function EntornoDetailPage({ params }: { params: Promise<{ 
                 // Industria ve su stock en Insumos; vivero y monte frutal no llevan stock
                 ...((esHuerta && varH !== "huerta") || esIndustria ? [] : [{ value: "stock", label: "Stock", count: stock.length }]),
                 { value: "recursos", label: esIndustria ? "Inventario" : "Recursos", count: recursosEntorno.length },
+                ...(pedidosPanol.listo ? [{ value: "pedidos-panol", label: "Pedidos al pañol", count: pedidosPanol.pedidos.filter((p) => p.estado === "pendiente" || p.estado === "aprobado").length || null }] : []),
                 // Registros viejos: solo aparecen si este entorno tiene alguno
                 ...(movimientos.length ? [{ value: "movimientos", label: "Movimientos (anterior)", count: movimientos.length }] : []),
                 ...(lotes.length ? [{ value: "lotes", label: "Trazabilidad", count: lotes.length }] : []),
@@ -944,6 +955,15 @@ export default async function EntornoDetailPage({ params }: { params: Promise<{ 
                 productos={productos.map((p) => ({ id: p.id, nombre: p.nombre, unidad_medida: String(p.unidad_medida) }))}
                 cicloId={cicloActivo.id}
               />
+            </TabsContent>
+          )}
+
+          {/* ── Pedidos al pañol: los ve el pañolero en su solapa ── */}
+          {pedidosPanol.listo && (
+            <TabsContent value="pedidos-panol" className="mt-2 lg:mt-0">
+              <PedidosPanol pedidos={pedidosPanol.pedidos} items={pedidosPanol.items} entornos={[]} gestiona={false} userId={session.user.id}
+                entornoFijo={{ id, nombre: entorno.nombre }} puedePedir={puedeEditarEnt}
+                descripcion="Lo que este entorno le pide al pañol. El pañolero lo ve en su solapa de pedidos y lo aprueba o entrega." />
             </TabsContent>
           )}
 

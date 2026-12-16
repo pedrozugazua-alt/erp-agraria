@@ -57,7 +57,7 @@ export function InlineDistribucionForm({ clientes, unidad, modoHuevos = false, t
     return Number(l.precio) / factor
   }
 
-  const ESPECIALES = ["__descarte__", "__stock__", "__comedor__", "__kiosco__", "__cooperadora__", "__nuevo__", ""]
+  const ESPECIALES = ["__descarte__", "__stock__", "__comedor__", "__kiosco__", "__cooperadora__", "__proyecto__", "__nuevo__", ""]
 
   const jsonValue = JSON.stringify(
     lineas
@@ -70,6 +70,7 @@ export function InlineDistribucionForm({ clientes, unidad, modoHuevos = false, t
           es_comedor:         l.clienteId === "__comedor__",
           es_kiosco:          l.clienteId === "__kiosco__",
           es_cooperadora:     l.clienteId === "__cooperadora__",
+          es_proyecto:        l.clienteId === "__proyecto__",
           entorno_destino_id: esEntorno ? l.clienteId.slice(ENTORNO_PREFIX.length) : null,
           cliente_id:         ESPECIALES.includes(l.clienteId) || esEntorno ? null : l.clienteId,
           nuevo_nombre:       l.clienteId === "__nuevo__" ? (l.nuevoNombre.trim() || null) : null,
@@ -142,6 +143,7 @@ export function InlineDistribucionForm({ clientes, unidad, modoHuevos = false, t
                   <option value="__comedor__">🍽 Comedor escolar</option>
                   <option value="__kiosco__">🏪 Kiosco escolar</option>
                   <option value="__cooperadora__">🤝 Cooperadora</option>
+                  <option value="__proyecto__">📁 Proyecto</option>
                   <option value="__stock__">📦 Stock del entorno</option>
                 </optgroup>
 

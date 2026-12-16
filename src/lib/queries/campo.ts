@@ -65,7 +65,7 @@ export async function getCampo(escuelaId: string, entornoId: string): Promise<Ca
     sb.from("agricola_campanas").select("id, lote_id, especie, variedad, fecha_siembra, fecha_cosecha_estimada, superficie_sembrada_ha, estado, fecha_cierre, created_at").eq("entorno_id", entornoId).order("fecha_siembra", { ascending: false }),
     sb.from("agricola_labores").select("id, lote_id, campana_id, tipo, fecha, descripcion, insumo, cantidad_insumo, unidad_insumo, maquinaria").eq("entorno_id", entornoId).order("fecha", { ascending: false }).limit(300),
     sb.from("clientes").select("id, nombre, activo").eq("escuela_id", escuelaId).order("nombre"),
-    sb.from("entornos").select("id, nombre").eq("escuela_id", escuelaId).neq("id", entornoId).order("nombre"),
+    sb.from("entornos").select("id, nombre").eq("escuela_id", escuelaId).eq("activo", true).neq("id", entornoId).order("nombre"),
   ])
   const lotesRaw = (lo.data ?? []) as { id: string; nombre: string; superficie_ha: number | null; descripcion: string | null; created_at: string }[]
   const campanasRaw = (ca.data ?? []) as { id: string; lote_id: string | null; especie: string; variedad: string | null; fecha_siembra: string | null; fecha_cosecha_estimada: string | null; superficie_sembrada_ha: number | null; estado: string; fecha_cierre: string | null; created_at: string }[]

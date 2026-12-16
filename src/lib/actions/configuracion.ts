@@ -5,6 +5,14 @@ import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getSession } from "@/lib/auth/actions"
 import type { AppRole } from "@/types/database"
+import { getPermisosRol } from "@/lib/queries/permisos"
+import { editarModulo } from "@/lib/permisos"
+
+const ADMINISTRAN_USUARIOS = ["directora", "administrativo", "director_provincial", "inspector"]
+/** Dirección/secretaría crean cualquier usuario; jefes de área, solo docentes. */
+function puedeCrear(rolSesion: string, rolNuevo: string) {
+  return ADMINISTRAN_USUARIOS.includes(rolSesion) || (rolSesion === "jefe_area" && rolNuevo === "docente")
+}
 
 export async function crearUsuarioConRol(
   _prev: { error: string; password?: string } | null,
@@ -21,6 +29,7 @@ export async function crearUsuarioConRol(
   const dni      = (formData.get("dni")      as string).trim()
   const telefono = ((formData.get("telefono") as string) ?? "").trim()
   const email    = (formData.get("email")    as string).trim()
+  if (!puedeCrear(session.roles[0].rol, formData.get("rol") as string)) return { error: "Tu rol solo puede dar de alta docentes" }
   const password = (formData.get("password") as string).trim()
   const rol      = formData.get("rol") as AppRole
 
@@ -146,6 +155,21 @@ export async function asignarResponsableEntorno(
   revalidatePath("/entornos")
   revalidatePath(`/entornos/${entornoId}`)
   return { ok: true, password: nuevaPassword }
+}
+
+/** Saca a una persona de los responsables de un entorno (no borra su usuario). */
+export async function quitarResponsableEntorno(responsableId: string, entornoId: string): Promise<{ error?: string }> {
+  const session = await getSession()
+  if (!session?.roles.length) return { error: "Sin autorización" }
+  const rol = session.roles[0].rol as AppRole
+  const permisos = await getPermisosRol(session.roles[0].escuela_id, rol).catch(() => ({}))
+  if (!editarModulo("entornos", rol, permisos, ["directora", "jefe_area", "director_provincial", "inspector"])) return { error: "Tu rol no puede cambiar responsables" }
+  const admin = createAdminClient()
+  const { error } = await admin.from("entorno_responsables").delete().eq("id", responsableId).eq("entorno_id", entornoId)
+  if (error) return { error: error.message }
+  revalidatePath("/entornos")
+  revalidatePath(`/entornos/${entornoId}`)
+  return {}
 }
 
 export async function crearMateria(
@@ -695,6 +719,7 @@ export async function crearDocentesMasivo(
 ): Promise<CargaDocentesResult | null> {
   const session = await getSession()
   if (!session?.roles.length) return { error: "Sin autorización" }
+  if (!puedeCrear(session.roles[0].rol, "docente")) return { error: "Sin autorización" }
   const escuelaId = session.roles[0].escuela_id
   const admin = createAdminClient()
 
@@ -803,6 +828,7 @@ export async function importarDocentesArchivo(
 ): Promise<CargaDocentesResult | null> {
   const session = await getSession()
   if (!session?.roles.length) return { error: "Sin autorización" }
+  if (!puedeCrear(session.roles[0].rol, "docente")) return { error: "Sin autorización" }
   const escuelaId = session.roles[0].escuela_id
   const admin = createAdminClient()
 

@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation"
-import { requireVer } from "@/lib/auth/gate"
+import { requireVer, puedeEditarEntorno } from "@/lib/auth/gate"
 import { createClient } from "@/lib/supabase/server"
 import { getCicloActivo } from "@/lib/queries/academico"
 import { getContextoCarga } from "@/lib/queries/carga-diaria"
@@ -26,6 +26,8 @@ export default async function CargarPage({
   const sb = await createClient()
   const { data: entorno } = await sb.from("entornos").select("id, nombre, tipo").eq("id", entornoId).eq("escuela_id", g.escuelaId).maybeSingle()
   if (!entorno) notFound()
+  // Solo carga quien tiene el entorno a cargo (o conducción)
+  if (!(await puedeEditarEntorno(g, entornoId))) redirect(`/entornos/${entornoId}`)
   const tipo = tipoPorEntorno(entorno.tipo)
   // Los entornos sin planilla diaria siguen cargando desde su detalle.
   if (!tipo) redirect(`/entornos/${entornoId}`)
