@@ -3,31 +3,37 @@
 import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { SlidersHorizontal } from "lucide-react"
+import { Minus, Plus, SlidersHorizontal } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { BOTON_PRINCIPAL, BOTON_SECUNDARIO } from "@/components/ui/molde"
-import { clasificar, CRITERIO_DEFAULT, type CriterioAlertas, type SenalesAlumno } from "@/lib/alertas-criterio"
+import { clasificar, CRITERIO_SUGERIDO, type CriterioAlertas, type SenalesAlumno } from "@/lib/alertas-criterio"
 import { guardarCriterioAlertas } from "@/lib/actions/alertas-criterio"
+import { cn } from "@/lib/utils"
 
-function Rango({ label, ayuda, value, onChange, min, max, sufijo = "", ceroApaga = false }: {
-  label: string; ayuda?: string; value: number; onChange: (n: number) => void; min: number; max: number; sufijo?: string; ceroApaga?: boolean
+/** Número que se cambia con − / +. En 0 la regla "no cuenta". */
+function Num({ value, onChange, min = 0, max, paso = 1, sufijo = "", apagable = false }: {
+  value: number; onChange: (n: number) => void; min?: number; max: number; paso?: number; sufijo?: string; apagable?: boolean
 }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="flex items-baseline justify-between gap-2 text-sm">
-        <span className="font-semibold text-foreground">{label}</span>
-        <b className="tabular text-primary">{ceroApaga && value === 0 ? "no cuenta" : `${value}${sufijo}`}</b>
-      </span>
-      <input type="range" min={min} max={max} step={1} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[var(--primary)]" />
-      {ayuda && <span className="text-xs text-muted-foreground">{ayuda}</span>}
-    </label>
+    <span className="inline-flex items-center rounded-lg border border-border bg-card align-middle">
+      <button type="button" aria-label="Menos" disabled={value <= min} onClick={() => onChange(Math.max(min, value - paso))} className="flex size-8 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30"><Minus className="size-3.5" /></button>
+      <b className="min-w-10 text-center tabular text-primary">{apagable && value === 0 ? "—" : `${value}${sufijo}`}</b>
+      <button type="button" aria-label="Más" disabled={value >= max} onClick={() => onChange(Math.min(max, value + paso))} className="flex size-8 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30"><Plus className="size-3.5" /></button>
+    </span>
   )
 }
 
-/** Ajuste del criterio de alertas con vista previa en vivo sobre los alumnos reales. */
+function Regla({ activa, children }: { activa: boolean; children: React.ReactNode }) {
+  return <li className={cn("flex flex-wrap items-center gap-2 text-sm", !activa && "text-muted-foreground line-through decoration-muted-foreground/40")}>{children}</li>
+}
+
+/** Criterio de alertas escrito como reglas, con la cuenta de alumnos en vivo. */
 export function CriterioAlertasDialog({ criterio, senales }: { criterio: CriterioAlertas; senales: SenalesAlumno[] }) {
   const [open, setOpen] = useState(false)
-  const [c, setC] = useState(criterio)
+  // Cada regla alcanza sola. Si nunca se guardó con este panel (criterio viejo de
+  // "señales juntas"), arranca de los valores sugeridos.
+  const inicial = criterio.senalesParaCritico === 1 ? criterio : CRITERIO_SUGERIDO
+  const [c, setC] = useState<CriterioAlertas>(inicial)
   const [pending, start] = useTransition()
   const router = useRouter()
   const set = <K extends keyof CriterioAlertas>(k: K) => (v: CriterioAlertas[K]) => setC((p) => ({ ...p, [k]: v }))
@@ -40,14 +46,15 @@ export function CriterioAlertasDialog({ criterio, senales }: { criterio: Criteri
   const total = senales.length || 1
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) setC(criterio) }}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) setC(inicial) }}>
       <DialogTrigger render={
-        <button type="button" title="Ajustar el criterio" aria-label="Ajustar el criterio de las alertas" className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
-          <SlidersHorizontal className="size-4" />
+        <button type="button" title="Cómo se calcula / cambiar" aria-label="Cómo se calcula el semáforo de trayectorias" className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">
+          <SlidersHorizontal className="size-3.5" /> Cómo se calcula
         </button>
       } />
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader><DialogTitle>Criterio de las alertas de trayectoria</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>¿Cuándo un alumno está en alerta?</DialogTitle></DialogHeader>
+
         <div className="sticky top-0 z-10 -mx-1 rounded-xl border border-border bg-card p-3">
           <div className="flex h-3 gap-0.5 overflow-hidden rounded-full">
             <div className="bg-danger transition-all" style={{ width: `${(cuenta.alto / total) * 100}%` }} />
@@ -56,34 +63,40 @@ export function CriterioAlertasDialog({ criterio, senales }: { criterio: Criteri
           </div>
           <p className="mt-2 flex flex-wrap justify-between gap-2 text-sm font-semibold">
             <span className="text-danger">{cuenta.alto} críticos</span>
-            <span className="text-warning">{cuenta.medio} observación</span>
+            <span className="text-warning">{cuenta.medio} en observación</span>
             <span className="text-success">{cuenta.ok} sin alertas</span>
           </p>
-          <p className="text-xs text-muted-foreground">Vista previa con los {senales.length} alumnos activos. Cambia mientras movés los controles.</p>
+          <p className="text-xs text-muted-foreground">Así quedarían los {senales.length} alumnos con estas reglas. Cambiá un número y se recalcula.</p>
         </div>
 
-        <section className="flex flex-col gap-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-danger">Crítico</h3>
-          <Rango label="Faltas: crítico con más de" value={c.faltasCritico} onChange={set("faltasCritico")} min={5} max={60} sufijo="%" ayuda="Pasando este % de inasistencias es crítico por sí solo." />
-          <Rango label="Señales graves juntas para crítico" value={c.senalesParaCritico} onChange={set("senalesParaCritico")} min={1} max={4} ayuda="Señales graves: las de abajo. Con 1, cualquiera sola alcanza." />
-          <Rango label="Desaprobadas para señal grave" value={c.desaprobadasGrave} onChange={set("desaprobadasGrave")} min={0} max={8} ceroApaga ayuda="Materias con promedio menor a 7." />
-          <Rango label="TED (discontinua) para señal grave" value={c.tedGrave} onChange={set("tedGrave")} min={0} max={6} ceroApaga />
-          <Rango label="TEP (en proceso) para señal grave" value={c.tepGrave} onChange={set("tepGrave")} min={0} max={10} ceroApaga />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.recursaEsGrave} onChange={(e) => set("recursaEsGrave")(e.target.checked)} className="size-4 accent-[var(--primary)]" /> Recursar alguna materia es señal grave</label>
+        <section className="rounded-xl border border-danger/30 p-3">
+          <p className="mb-2 text-sm"><b className="text-danger">🔴 Crítico</b> si cumple <b>cualquiera</b> de estas:</p>
+          <ul className="flex flex-col gap-2">
+            <Regla activa>falta más del <Num value={c.faltasCritico} onChange={set("faltasCritico")} min={5} max={60} paso={5} sufijo="%" /></Regla>
+            <Regla activa={c.desaprobadasGrave > 0}>tiene <Num value={c.desaprobadasGrave} onChange={set("desaprobadasGrave")} max={10} apagable /> o más materias desaprobadas</Regla>
+            <Regla activa={c.tedGrave > 0}>tiene <Num value={c.tedGrave} onChange={set("tedGrave")} max={10} apagable /> o más TED</Regla>
+            <Regla activa={c.tepGrave > 0}>tiene <Num value={c.tepGrave} onChange={set("tepGrave")} max={12} apagable /> o más TEP</Regla>
+            <Regla activa={c.recursaEsGrave}><label className="flex items-center gap-2"><input type="checkbox" checked={c.recursaEsGrave} onChange={(e) => set("recursaEsGrave")(e.target.checked)} className="size-4 accent-[var(--primary)]" /> recursa alguna materia</label></Regla>
+          </ul>
         </section>
 
-        <section className="flex flex-col gap-3 border-t border-border pt-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-warning">En observación</h3>
-          <Rango label="Faltas: observación con más de" value={c.faltasObservacion} onChange={set("faltasObservacion")} min={0} max={40} sufijo="%" />
-          <Rango label="Desaprobadas para observación" value={c.desaprobadasObservacion} onChange={set("desaprobadasObservacion")} min={0} max={6} ceroApaga />
-          <Rango label="TEP (en proceso) para observación" value={c.tepObservacion} onChange={set("tepObservacion")} min={0} max={8} ceroApaga />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.pendientesObservan} onChange={(e) => set("pendientesObservan")(e.target.checked)} className="size-4 accent-[var(--primary)]" /> Materias pendientes / previas ponen en observación</label>
+        <section className="rounded-xl border border-warning/30 p-3">
+          <p className="mb-2 text-sm"><b className="text-warning">🟡 En observación</b> si no es crítico, pero cumple <b>cualquiera</b> de estas:</p>
+          <ul className="flex flex-col gap-2">
+            <Regla activa>falta más del <Num value={c.faltasObservacion} onChange={set("faltasObservacion")} min={0} max={50} paso={5} sufijo="%" /></Regla>
+            <Regla activa={c.desaprobadasObservacion > 0}>tiene <Num value={c.desaprobadasObservacion} onChange={set("desaprobadasObservacion")} max={10} apagable /> o más materias desaprobadas</Regla>
+            <Regla activa={c.tepObservacion > 0}>tiene <Num value={c.tepObservacion} onChange={set("tepObservacion")} max={10} apagable /> o más TEP</Regla>
+            <Regla activa={c.pendientesObservan}><label className="flex items-center gap-2"><input type="checkbox" checked={c.pendientesObservan} onChange={(e) => set("pendientesObservan")(e.target.checked)} className="size-4 accent-[var(--primary)]" /> debe alguna materia (pendiente o previa)</label></Regla>
+          </ul>
         </section>
+
+        <p className="text-sm"><b className="text-success">🟢 Sin alertas:</b> no cumple ninguna de las anteriores.</p>
+        <p className="text-xs text-muted-foreground">Desaprobada = promedio menor a 7 en la materia. TED / TEP = valoraciones de las notas de avance. Con «—» esa regla no se usa.</p>
 
         <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3">
-          <button type="button" onClick={() => setC(CRITERIO_DEFAULT)} className={BOTON_SECUNDARIO}>Volver al de fábrica</button>
+          <button type="button" onClick={() => setC(CRITERIO_SUGERIDO)} className={BOTON_SECUNDARIO}>Valores sugeridos</button>
           <button type="button" disabled={pending} className={BOTON_PRINCIPAL}
-            onClick={() => start(async () => { const r = await guardarCriterioAlertas(c); if (r.error) { toast.error(r.error); return } toast.success("Criterio guardado para toda la escuela"); setOpen(false); router.refresh() })}>
+            onClick={() => start(async () => { const r = await guardarCriterioAlertas(c); if (r.error) { toast.error(r.error); return } toast.success("Guardado: así se calcula para toda la escuela"); setOpen(false); router.refresh() })}>
             {pending ? "Guardando…" : "Guardar para todos"}
           </button>
         </div>

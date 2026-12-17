@@ -35,6 +35,14 @@ export const CRITERIO_DEFAULT: CriterioAlertas = {
   recursaEsGrave: true, pendientesObservan: true, senalesParaCritico: 2,
 }
 
+/** Punto de partida del panel de reglas (cada regla alcanza sola). */
+export const CRITERIO_SUGERIDO: CriterioAlertas = {
+  faltasCritico: 25, faltasObservacion: 15,
+  desaprobadasGrave: 4, desaprobadasObservacion: 2,
+  tedGrave: 3, tepGrave: 0, tepObservacion: 3,
+  recursaEsGrave: false, pendientesObservan: true, senalesParaCritico: 1,
+}
+
 export function normalizarCriterio(x: unknown): CriterioAlertas {
   const o = (x && typeof x === "object" ? x : {}) as Partial<CriterioAlertas>
   const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d)
@@ -96,4 +104,18 @@ export function clasificar(s: SenalesAlumno, c: CriterioAlertas): Clasificacion 
     if (s.pendientes > 0 && c.pendientesObservan) factores.push({ tipo: "pendientes", texto: pl(s.pendientes, "pendiente"), grave: false })
   }
   return { nivel, factores }
+}
+
+/** Las reglas en castellano, para mostrarlas y explicarlas. */
+export function describirCriterio(c: CriterioAlertas): { critico: string[]; observacion: string[] } {
+  const critico: string[] = [`falta más del ${c.faltasCritico}%`]
+  if (c.desaprobadasGrave > 0) critico.push(`tiene ${c.desaprobadasGrave} o más materias desaprobadas`)
+  if (c.tedGrave > 0) critico.push(`tiene ${c.tedGrave} o más TED (trayectoria discontinua)`)
+  if (c.tepGrave > 0) critico.push(`tiene ${c.tepGrave} o más TEP (en proceso)`)
+  if (c.recursaEsGrave) critico.push("recursa alguna materia")
+  const observacion: string[] = [`falta más del ${c.faltasObservacion}%`]
+  if (c.desaprobadasObservacion > 0) observacion.push(`tiene ${c.desaprobadasObservacion} o más materias desaprobadas`)
+  if (c.tepObservacion > 0) observacion.push(`tiene ${c.tepObservacion} o más TEP`)
+  if (c.pendientesObservan) observacion.push("debe alguna materia (pendiente o previa)")
+  return { critico, observacion }
 }
