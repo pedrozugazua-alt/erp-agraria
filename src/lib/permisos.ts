@@ -4,7 +4,7 @@ import type { AppRole } from "@/types/database"
 export type PermisoMap = Record<string, { ver: boolean; editar: boolean }>
 
 // Roles con acceso total: NO se limitan por la matriz (para no quedar afuera por error).
-export const SUPERROLES: AppRole[] = ["directora", "director_provincial", "inspector"]
+export const SUPERROLES: AppRole[] = ["directora", "jefe_area", "director_provincial", "inspector"]
 
 // Roles cuya carga de notas se limita a SUS cursos/materias asignados.
 // El resto (dirección, jefe de área, etc.) ve todos los cursos.
@@ -13,7 +13,7 @@ export const ROLES_SCOPED_DOCENTE: AppRole[] = ["docente"]
 // Roles que pueden cargar/corregir notas SIEMPRE, aunque la ventana de carga
 // esté cerrada (dirección y administración), y gestionar las ventanas.
 export const ROLES_CARGA_SIN_RESTRICCION: AppRole[] = [
-  "directora", "administrativo", "director_provincial", "inspector",
+  "directora", "jefe_area", "administrativo", "director_provincial", "inspector",
 ]
 
 export function cargaSinRestriccion(rol: AppRole): boolean {
@@ -24,8 +24,9 @@ export function cargaSinRestriccion(rol: AppRole): boolean {
 export const EDITAN_NOTAS_POR_DEFECTO: AppRole[] = ["directora", "docente", "jefe_area", "maestro_seccion", "director_provincial", "inspector"]
 
 // Roles que se configuran en la matriz de permisos.
+// (jefe de área no: tiene los mismos permisos que dirección)
 export const ROLES_CONFIGURABLES: AppRole[] = [
-  "jefe_area", "maestro_seccion", "docente", "preceptora",
+  "maestro_seccion", "docente", "preceptora",
   "equipo_orientacion", "administrativo", "auxiliar_campo", "presidente_cooperadora", "panolero",
 ]
 

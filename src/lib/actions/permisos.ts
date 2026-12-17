@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { getSession } from "@/lib/auth/actions"
 
-const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector"]
+const PUEDE_CONFIGURAR = ["directora", "jefe_area", "administrativo", "director_provincial", "inspector"]
 
 export async function setPermiso(
   rol: string,

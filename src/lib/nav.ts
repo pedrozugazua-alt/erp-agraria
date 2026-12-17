@@ -36,7 +36,7 @@ export const PANOL_ROLES: AppRole[] = [
 export const PANOL_ADMIN_POR_DEFECTO: AppRole[] = ["directora", "director_provincial", "inspector", "jefe_area", "panolero"]
 
 const SCHOOL_MANAGEMENT: AppRole[] = [
-  "director_provincial", "inspector", "directora", "administrativo",
+  "director_provincial", "inspector", "directora", "jefe_area", "administrativo",
 ]
 
 const PRODUCTION_ROLES: AppRole[] = [
@@ -122,10 +122,10 @@ export const NAV: NavSection[] = [
   {
     title: "Gestión",
     items: [
-      { label: "Cooperadora", href: "/cooperadora", icon: "shopping-cart", roles: ["directora", "administrativo", "presidente_cooperadora", "director_provincial", "inspector"] },
+      { label: "Cooperadora", href: "/cooperadora", icon: "shopping-cart", roles: ["directora", "jefe_area", "administrativo", "presidente_cooperadora", "director_provincial", "inspector"] },
       { label: "Comedor", href: "/comedor", icon: "utensils", roles: ["directora", "administrativo", "jefe_area", "maestro_seccion", "director_provincial", "inspector"] },
-      { label: "Finanzas", href: "/finanzas", icon: "landmark", roles: ["directora", "administrativo", "presidente_cooperadora", "director_provincial", "inspector"] },
-      { label: "Reportes", href: "/reportes", icon: "bar-chart-2", roles: ["directora", "director_provincial", "inspector", "administrativo"] },
+      { label: "Finanzas", href: "/finanzas", icon: "landmark", roles: ["directora", "jefe_area", "administrativo", "presidente_cooperadora", "director_provincial", "inspector"] },
+      { label: "Reportes", href: "/reportes", icon: "bar-chart-2", roles: ["directora", "jefe_area", "director_provincial", "inspector", "administrativo"] },
       { label: "Configuración", href: "/configuracion", icon: "settings", roles: [...SCHOOL_MANAGEMENT, "jefe_area"] },
     ],
   },

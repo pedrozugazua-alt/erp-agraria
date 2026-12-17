@@ -24,7 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn, fmtFecha, hoyISO } from "@/lib/utils"
 import type { AlumnoConCurso, Curso } from "@/lib/queries/academico"
 
-const PUEDE_GESTIONAR = ["directora", "preceptora", "administrativo", "director_provincial", "inspector"]
+const PUEDE_GESTIONAR = ["directora", "jefe_area", "preceptora", "administrativo", "director_provincial", "inspector"]
 const PUEDE_RESIDENTES = [...PUEDE_GESTIONAR, "equipo_orientacion"]
 
 const ESTADO_BAJA: Record<string, string> = {
@@ -132,7 +132,7 @@ export default async function AlumnosPage({ searchParams }: { searchParams: Prom
         <Link href="/asistencia/lista" className="hidden h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted sm:inline-flex">
           <ClipboardCheck className="size-4" /> Tomar lista
         </Link>
-        {["directora", "preceptora", "administrativo", "director_provincial", "inspector"].includes(g.rol) && (
+        {["directora", "jefe_area", "preceptora", "administrativo", "director_provincial", "inspector"].includes(g.rol) && (
           <Link href="/alumnos/pasar-de-anio" className="hidden h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted sm:inline-flex">
             Pasar de año
           </Link>

@@ -7,8 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 
 type Result = { error?: string } | null
 
-const ROLES_BAJA = ["directora", "preceptora", "administrativo", "director_provincial", "inspector"]
-const ROLES_ELIMINAR = ["directora", "administrativo", "director_provincial", "inspector"]
+const ROLES_BAJA = ["directora", "jefe_area", "preceptora", "administrativo", "director_provincial", "inspector"]
+const ROLES_ELIMINAR = ["directora", "jefe_area", "administrativo", "director_provincial", "inspector"]
 
 // motivo -> estado del alumno
 const MOTIVO_ESTADO: Record<string, string> = {

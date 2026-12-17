@@ -17,7 +17,7 @@ import { SubpaginaHeader } from "@/components/configuracion/subpagina-header"
 import { ROL_LABELS } from "@/lib/nav"
 import type { AppRole } from "@/types/database"
 
-const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector"]
+const PUEDE_CONFIGURAR = ["directora", "jefe_area", "administrativo", "director_provincial", "inspector"]
 // Roles que se pueden scopear a entornos específicos
 const ROLES_CON_ENTORNO: AppRole[] = ["maestro_seccion", "jefe_area", "auxiliar_campo"]
 

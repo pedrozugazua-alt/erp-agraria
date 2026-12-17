@@ -24,8 +24,8 @@ import { ROLES_INTERVIENEN, MOTIVOS_INTERVENCION } from "@/lib/intervenciones-co
 import { ChevronLeft, FileText, FilePlus, HandHeart } from "lucide-react"
 import { fechaLocal, hoyISO } from "@/lib/utils"
 
-const PUEDE_EDITAR = ["directora", "preceptora", "administrativo", "director_provincial", "inspector"]
-const PUEDE_ELIMINAR = ["directora", "administrativo", "director_provincial", "inspector"]
+const PUEDE_EDITAR = ["directora", "jefe_area", "preceptora", "administrativo", "director_provincial", "inspector"]
+const PUEDE_ELIMINAR = ["directora", "jefe_area", "administrativo", "director_provincial", "inspector"]
 const TABS = ["resumen", "asistencia", "academico", "actas", "intervenciones", "datos", "documentos"]
 const TRIGGER = "data-[state=active]:bg-card data-[state=active]:text-primary"
 

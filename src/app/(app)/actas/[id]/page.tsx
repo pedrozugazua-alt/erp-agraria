@@ -9,7 +9,7 @@ import { ActaVistaImprimible } from "@/components/actas/acta-vista-imprimible"
 import { ChevronLeft } from "lucide-react"
 import { fechaLocal } from "@/lib/utils"
 
-const PUEDE_BORRAR = ["directora", "preceptora", "administrativo", "director_provincial", "inspector"]
+const PUEDE_BORRAR = ["directora", "jefe_area", "preceptora", "administrativo", "director_provincial", "inspector"]
 
 export default async function ActaDetallePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

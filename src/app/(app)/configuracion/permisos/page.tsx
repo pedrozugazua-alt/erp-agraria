@@ -5,7 +5,7 @@ import { Topbar } from "@/components/shell/topbar"
 import { SubpaginaHeader } from "@/components/configuracion/subpagina-header"
 import { PermisosMatriz } from "@/components/configuracion/permisos-matriz"
 
-const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector"]
+const PUEDE_CONFIGURAR = ["directora", "jefe_area", "administrativo", "director_provincial", "inspector"]
 
 export default async function PermisosPage() {
   const session = await getSession()

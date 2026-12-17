@@ -8,7 +8,7 @@ import { Pagina } from "@/components/ui/molde"
 import { PasarDeAnio } from "@/components/academico/pasar-de-anio"
 import { cn } from "@/lib/utils"
 
-const ROLES = ["directora", "preceptora", "administrativo", "director_provincial", "inspector"]
+const ROLES = ["directora", "jefe_area", "preceptora", "administrativo", "director_provincial", "inspector"]
 
 export default async function PasarDeAnioPage({ searchParams }: { searchParams: Promise<{ curso?: string }> }) {
   const g = await requireVer("alumnos")

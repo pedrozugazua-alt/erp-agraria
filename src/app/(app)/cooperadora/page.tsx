@@ -7,7 +7,7 @@ import { Topbar } from "@/components/shell/topbar"
 import { RegistrarMovimientoDialog } from "@/components/cooperadora/registrar-movimiento-dialog"
 import { CajaMovimientosPanel } from "@/components/cooperadora/caja-movimientos-panel"
 
-const PUEDE_REGISTRAR = ["directora", "administrativo", "presidente_cooperadora", "director_provincial", "inspector"]
+const PUEDE_REGISTRAR = ["directora", "jefe_area", "administrativo", "presidente_cooperadora", "director_provincial", "inspector"]
 const ARS = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 })
 const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"]
 

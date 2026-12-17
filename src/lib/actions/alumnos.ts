@@ -189,7 +189,7 @@ export async function eliminarRotacion(formData: FormData): Promise<void> {
   revalidatePath("/alumnos")
 }
 
-const ROLES_RESIDENTES = ["directora", "preceptora", "administrativo", "director_provincial", "inspector", "equipo_orientacion"]
+const ROLES_RESIDENTES = ["directora", "jefe_area", "preceptora", "administrativo", "director_provincial", "inspector", "equipo_orientacion"]
 
 // Marca/desmarca residentes en bloque (desde la nómina).
 export async function guardarResidentes(cambios: { id: string; residente: boolean }[]): Promise<{ error?: string } | null> {

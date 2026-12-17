@@ -39,7 +39,6 @@ export default async function ConfiguracionPage() {
   const escuelaId = activeRole.escuela_id
 
   if (!PUEDE_CONFIGURAR.includes(activeRole.rol)) redirect("/dashboard")
-  const esJefe = activeRole.rol === "jefe_area"
 
   const [usuarios, ciclos, cicloActivo, materias, cuentas, clientes] = await Promise.all([
     getUsuariosEscuela(escuelaId).catch(() => []),
@@ -64,8 +63,8 @@ export default async function ConfiguracionPage() {
     {
       href: "/configuracion/usuarios",
       icon: Users,
-      titulo: esJefe ? "Docentes" : "Usuarios y roles",
-      descripcion: esJefe ? "Dar de alta docentes (de a uno o con planilla)" : "Crear cuentas, asignar roles, dar de baja",
+      titulo: "Usuarios y roles",
+      descripcion: "Crear cuentas, asignar roles, dar de baja",
       kpi: `${usuarios.length} usuario${usuarios.length !== 1 ? "s" : ""} activo${usuarios.length !== 1 ? "s" : ""}`,
       iconBg: "bg-success-muted",
       iconColor: "text-success",
@@ -137,7 +136,7 @@ export default async function ConfiguracionPage() {
       iconBg: "bg-info-muted",
       iconColor: "text-info",
     },
-  ] as HubCard[]).filter((c) => !(esJefe && c.href === "/configuracion/permisos"))
+  ] as HubCard[])
 
   return (
     <>

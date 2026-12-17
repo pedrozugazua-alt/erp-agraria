@@ -8,7 +8,7 @@ import type { AppRole } from "@/types/database"
 import { getPermisosRol } from "@/lib/queries/permisos"
 import { editarModulo } from "@/lib/permisos"
 
-const ADMINISTRAN_USUARIOS = ["directora", "administrativo", "director_provincial", "inspector"]
+const ADMINISTRAN_USUARIOS = ["directora", "jefe_area", "administrativo", "director_provincial", "inspector"]
 /** Dirección/secretaría crean cualquier usuario; jefes de área, solo docentes. */
 function puedeCrear(rolSesion: string, rolNuevo: string) {
   return ADMINISTRAN_USUARIOS.includes(rolSesion) || (rolSesion === "jefe_area" && rolNuevo === "docente")
@@ -637,7 +637,7 @@ export async function eliminarHorario(horarioId: string): Promise<{ error?: stri
 
 // Solo dirección y secretaría gestionan accesos (antes la acción no chequeaba
 // nada: cualquier usuario logueado podía revocar a otro).
-const GESTIONAN_ACCESOS: AppRole[] = ["directora", "administrativo", "director_provincial", "inspector"]
+const GESTIONAN_ACCESOS: AppRole[] = ["directora", "jefe_area", "administrativo", "director_provincial", "inspector"]
 
 async function cambiarAccesoRol(userRolId: string, activo: boolean): Promise<void> {
   const session = await getSession()

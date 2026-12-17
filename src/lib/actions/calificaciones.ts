@@ -155,7 +155,7 @@ export async function marcarCursada(a: { cicloId: string; alumnoId: string; mate
   const rol = activo.rol as AppRole
   const permisos = await getPermisosRol(activo.escuela_id, rol).catch(() => ({}))
   const puede = editarModulo("calificaciones", rol, permisos, EDITAN_NOTAS_POR_DEFECTO)
-    || editarModulo("alumnos", rol, permisos, ["directora", "preceptora", "administrativo", "director_provincial", "inspector"])
+    || editarModulo("alumnos", rol, permisos, ["directora", "jefe_area", "preceptora", "administrativo", "director_provincial", "inspector"])
   if (!puede) return { error: "Tu rol no puede marcar cursa / recursa" }
   const supabase = await createClient()
   const estado = a.recursa ? "recursada" : "cursando"
