@@ -66,6 +66,21 @@ export default async function CalificacionesPage({
   const cursos = scope ? cursosTodos.filter((c) => scope.cursoIds.has(c.id)) : cursosTodos
 
   const { cursoId: cursoParam, periodoId: periodoParam, tab = "grilla", alumnoId, materiaId } = await searchParams
+
+  // Docente: trabaja en la planilla de cada una de SUS materias (como las preceptoras).
+  // Lista de sus materias asignadas y, si no eligió una, lo llevamos a la primera.
+  const misMaterias = scope
+    ? cursosTodos.filter((c) => scope.cursoIds.has(c.id)).flatMap((c) =>
+        [...(scope.materiasPorCurso.get(c.id) ?? [])].map((mid) => ({
+          cursoId: c.id, materiaId: mid,
+          label: `${c.anio_cursada}° ${c.division} · ${materiasTodas.find((m) => m.id === mid)?.nombre ?? "Materia"}`,
+        })))
+        .sort((a, b) => a.label.localeCompare(b.label, "es"))
+    : []
+  if (scope && misMaterias.length && tab === "grilla" && !(cursoParam && materiaId && misMaterias.some((x) => x.cursoId === cursoParam && x.materiaId === materiaId))) {
+    const primera = misMaterias.find((x) => x.cursoId === cursoParam) ?? misMaterias[0]
+    redirect(`/calificaciones?cursoId=${primera.cursoId}&materiaId=${primera.materiaId}`)
+  }
   const puedeEditar = editarModulo("calificaciones", g.rol, g.permisos, PUEDE_EDITAR)
   const sinRestriccion = cargaSinRestriccion(activeRole.rol)
 
@@ -249,9 +264,30 @@ export default async function CalificacionesPage({
       <SubNav grupo="notas" activo="/calificaciones" />
 
       <main className="p-3 sm:p-6 space-y-5">
+        {/* Docente: sus materias, cada una abre su planilla */}
+        {scope && misMaterias.length > 0 && (
+          <nav aria-label="Mis materias" className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-sm font-semibold text-foreground">Mis materias:</span>
+            {misMaterias.map((x) => {
+              const on = x.cursoId === cursoId && x.materiaId === materiaId
+              return (
+                <Link key={`${x.cursoId}-${x.materiaId}`} href={`/calificaciones?cursoId=${x.cursoId}&materiaId=${x.materiaId}`} aria-current={on ? "page" : undefined}
+                  className={`h-9 rounded-full border px-3.5 text-sm font-semibold leading-9 ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
+                  {x.label}
+                </Link>
+              )
+            })}
+          </nav>
+        )}
+        {scope && misMaterias.length === 0 && (
+          <p className="rounded-xl border border-warning/40 bg-warning-muted px-4 py-3 text-sm text-warning">
+            No tenés materias asignadas este ciclo. Pedile a dirección que te las asigne en Configuración → Asignaciones docentes.
+          </p>
+        )}
+
         {/* Top bar: curso selector + tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <CursoSelector cursos={cursos} currentCursoId={cursoId} tab={tab} />
+          {!scope && <CursoSelector cursos={cursos} currentCursoId={cursoId} tab={tab} />}
 
           {cursoId && (
             <div className="flex gap-1 bg-muted rounded-lg p-0.5">
@@ -360,7 +396,7 @@ export default async function CalificacionesPage({
               </div>
               {sinRestriccion && <NuevoPeriodoDialog cicloId={ciclo.id} />}
             </div>
-            {materias.length > 1 && (
+            {!scope && materias.length > 1 && (
               <div className="flex flex-wrap items-center gap-2">
                 <FiltroSelect param="materiaId" label="Materia" opciones={[{ value: "", label: "Todas (grilla)" }, ...materias.map((m) => ({ value: m.id, label: m.nombre }))]} />
                 {puedeEditar && cursoActual && <OrdenMateriasDialog anio={cursoActual.anio_cursada} materias={materias.map((m) => ({ id: m.id, nombre: m.nombre }))} />}
