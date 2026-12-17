@@ -18,9 +18,6 @@ const VALOR: { id: Valoracion; corto: string; largo: string; on: string }[] = [
   { id: "en_proceso", corto: "TEP", largo: "En proceso", on: "bg-warning text-white" },
   { id: "discontinua", corto: "TED", largo: "Discontinua", on: "bg-danger text-white" },
 ]
-const LETRA: Record<string, { l: string; cls: string }> = {
-  sostenida: { l: "A", cls: "bg-success" }, en_proceso: { l: "P", cls: "bg-warning" }, discontinua: { l: "D", cls: "bg-danger" },
-}
 const NOMBRE: Record<Celda, string> = {
   c1: "1° cuatrimestre", c2: "2° cuatrimestre", "1c": "Intensificación del 1° C", "2c": "Intensificación del 2° C", diciembre: "Diciembre", febrero: "Febrero",
 }
@@ -93,43 +90,50 @@ export function PlanillaMovil({
       <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
         {alumnos.map((a) => {
           const r = resultados.get(a.id)
+          const celdas = leTocan(a.id)
+          const extra = celdas.filter((c) => c !== "c1" && c !== "c2")
+          const boton = (c: Celda, grande: boolean) => {
+            const v = valor(a.id, c)
+            const vac = v == null
+            const val = c === "c1" || c === "c2" ? valoracion(a.id, c) : null
+            const ok = typeof v === "number" && v >= aprobDe(c)
+            const vInfo = VALOR.find((x) => x.id === val)
+            return (
+              <button key={c} type="button" onClick={() => setSel({ alumnoId: a.id, celda: c })}
+                className={cn("flex items-center justify-between gap-2 rounded-2xl border-2 px-3 text-left active:scale-[0.98]",
+                  grande ? "h-16" : "h-14", c !== "c1" && c !== "c2" && "border-dashed",
+                  vac ? "border-warning/60 bg-warning-muted/40" : ok ? "border-success/40 bg-success-muted/50" : "border-danger/40 bg-danger-muted/50")}>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-xs font-bold text-foreground">{grande ? (c === "c1" ? "1° cuatri" : "2° cuatri") : NOMBRE[c]}</span>
+                  {grande && (vInfo
+                    ? <span className={cn("mt-0.5 w-fit rounded-md px-1.5 py-px text-[10px] font-extrabold", vInfo.on)}>{vInfo.corto}</span>
+                    : <span className="mt-0.5 text-[10px] text-muted-foreground">sin valoración</span>)}
+                </span>
+                <span className={cn("text-2xl font-extrabold tabular", vac ? "text-warning" : ok ? "text-success" : "text-danger")}>
+                  {v === "ausente" ? "Aus." : typeof v === "number" ? fmt(v) : "·"}
+                </span>
+              </button>
+            )
+          }
           return (
-            <li key={a.id} className="px-3 py-2.5">
-              <div className="mb-1.5 flex items-baseline gap-2">
+            <li key={a.id} className="space-y-2 px-3 py-3">
+              <div className="flex items-center gap-2">
                 <Link href={`/alumnos/${a.id}`} className="min-w-0 flex-1 truncate text-[15px] font-bold text-foreground">
                   {a.apellido}, <span className="font-normal">{a.nombre}</span>
                 </Link>
                 {recursa[a.id] && <span className="rounded bg-danger-muted px-1.5 text-[10px] font-bold text-danger">R</span>}
                 {a.curso && <span className="rounded bg-info-muted px-1.5 text-[10px] font-bold text-info">{a.curso}</span>}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {leTocan(a.id).map((c) => {
-                  const v = valor(a.id, c)
-                  const vac = v == null
-                  const val = c === "c1" || c === "c2" ? valoracion(a.id, c) : null
-                  const ok = typeof v === "number" && v >= aprobDe(c)
-                  return (
-                    <button key={c} type="button" onClick={() => setSel({ alumnoId: a.id, celda: c })}
-                      className={cn("relative flex h-12 w-[52px] flex-col items-center justify-center rounded-xl border text-center active:scale-95",
-                        c !== "c1" && c !== "c2" && "border-dashed",
-                        vac ? "border-warning/60 bg-warning-muted/40" : ok ? "border-success/40 bg-success-muted/50" : "border-danger/40 bg-danger-muted/50")}>
-                      <span className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{CORTO[c]}</span>
-                      <span className={cn("text-base font-extrabold leading-none tabular", vac ? "text-warning" : ok ? "text-success" : "text-danger")}>
-                        {v === "ausente" ? "Aus" : typeof v === "number" ? fmt(v) : "·"}
-                      </span>
-                      {val && <span className={cn("absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full text-[9px] font-extrabold text-white", LETRA[val].cls)}>{LETRA[val].l}</span>}
-                    </button>
-                  )
-                })}
-                <span className="ml-auto flex flex-col items-end">
-                  <span className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Final</span>
-                  <span className={cn("text-lg font-extrabold leading-none tabular", r?.final == null ? "text-muted-foreground" : r.final >= 7 ? "text-success" : r.final >= 4 ? "text-warning" : "text-danger")}>
+                <span className="flex items-baseline gap-1 rounded-lg bg-muted px-2 py-1">
+                  <span className="text-[10px] font-bold uppercase text-muted-foreground">Final</span>
+                  <span className={cn("text-base font-extrabold tabular", r?.final == null ? "text-muted-foreground" : r.final >= 7 ? "text-success" : r.final >= 4 ? "text-warning" : "text-danger")}>
                     {r?.final != null ? fmt(r.final) : "—"}
                   </span>
                 </span>
               </div>
+              <div className="grid grid-cols-2 gap-2">{boton("c1", true)}{boton("c2", true)}</div>
+              {extra.length > 0 && <div className="grid grid-cols-2 gap-2">{extra.map((c) => boton(c, false))}</div>}
               {r && r.final == null && r.estado !== "Falta un cuatrimestre" && r.estado !== "Sin notas" && (
-                <p className={cn("mt-1 text-xs font-semibold", r.tono === "riesgo" ? "text-danger" : r.tono === "atencion" ? "text-warning" : "text-muted-foreground")}>{r.estado}</p>
+                <p className={cn("text-xs font-semibold", r.tono === "riesgo" ? "text-danger" : r.tono === "atencion" ? "text-warning" : "text-muted-foreground")}>{r.estado}</p>
               )}
             </li>
           )
