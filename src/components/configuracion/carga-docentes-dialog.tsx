@@ -8,9 +8,10 @@ import { Users, FileSpreadsheet } from "lucide-react"
 import { importarDocentesArchivo } from "@/lib/actions/configuracion"
 import { toast } from "sonner"
 
-export function CargaDocentesDialog() {
+export function CargaDocentesDialog({ sinBoton = false, onCerrar }: { sinBoton?: boolean; onCerrar?: () => void } = {}) {
   const [result, action, pending] = useActionState(importarDocentesArchivo, null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpenRaw] = useState(sinBoton)
+  const setOpen = (o: boolean) => { setOpenRaw(o); if (!o) onCerrar?.() }
   const [fileName, setFileName] = useState<string>("")
 
   // Aviso al terminar (mantiene el diálogo abierto para mostrar el resumen)
@@ -22,11 +23,11 @@ export function CargaDocentesDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={
+      {!sinBoton && <DialogTrigger render={
         <Button variant="outline" className="border-border text-primary gap-2">
           <Users className="w-4 h-4" /> Cargar docentes
         </Button>
-      } />
+      } />}
       <DialogContent className="sm:max-w-lg bg-card border-border">
         <DialogHeader>
           <DialogTitle className="text-foreground">Importar docentes desde Excel/CSV</DialogTitle>

@@ -27,7 +27,7 @@ export const EDITAN_NOTAS_POR_DEFECTO: AppRole[] = ["directora", "docente", "jef
 // (jefe de área no: tiene los mismos permisos que dirección)
 export const ROLES_CONFIGURABLES: AppRole[] = [
   "maestro_seccion", "docente", "preceptora",
-  "equipo_orientacion", "administrativo", "auxiliar_campo", "presidente_cooperadora", "panolero",
+  "equipo_orientacion", "administrativo", "auxiliar_campo", "presidente_cooperadora", "panolero", "auxiliar",
 ]
 
 export const moduloDeHref = (href: string) => href.replace(/^\//, "")

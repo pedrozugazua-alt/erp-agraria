@@ -7,9 +7,9 @@ import { reactivarRol } from "@/lib/actions/configuracion"
 import { RevocarRolButton } from "@/components/configuracion/revocar-rol-button"
 import { Topbar } from "@/components/shell/topbar"
 import { Badge } from "@/components/ui/badge"
-import { AsignarRolDialog } from "@/components/configuracion/asignar-rol-dialog"
 import { NuevoUsuarioDialog } from "@/components/configuracion/nuevo-usuario-dialog"
 import { CargaDocentesDialog } from "@/components/configuracion/carga-docentes-dialog"
+import { AgregarUsuario } from "@/components/configuracion/agregar-usuario"
 import { EditarUsuarioDialog } from "@/components/configuracion/editar-usuario-dialog"
 import { ResetPasswordDialog } from "@/components/configuracion/reset-password-dialog"
 import { AsignarEntornosDialog } from "@/components/configuracion/asignar-entornos-dialog"
@@ -33,6 +33,7 @@ const ROL_COLORS: Record<AppRole, string> = {
   administrativo:         "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
   presidente_cooperadora: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
   auxiliar_campo:         "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
+  auxiliar:               "bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300",
   operador_plagas:        "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300",
   panolero:               "bg-stone-200 text-stone-800 dark:bg-stone-800 dark:text-stone-200",
 }
@@ -69,7 +70,7 @@ export default async function UsuariosPage() {
   const rolesOrden: AppRole[] = [
     "director_provincial", "inspector", "directora", "jefe_area",
     "maestro_seccion", "auxiliar_campo", "docente", "preceptora", "equipo_orientacion",
-    "administrativo", "presidente_cooperadora", "panolero", "operador_plagas",
+    "administrativo", "presidente_cooperadora", "panolero", "operador_plagas", "auxiliar",
   ]
 
   return (
@@ -87,9 +88,7 @@ export default async function UsuariosPage() {
           descripcion={soloDocentes ? "Dá de alta docentes de a uno o con la planilla (mail abc = usuario, DNI = contraseña)." : `${usuarios.length} usuario${usuarios.length !== 1 ? "s" : ""} activo${usuarios.length !== 1 ? "s" : ""} en esta escuela.`}
           actions={
             <>
-              <CargaDocentesDialog />
-              {!soloDocentes && <AsignarRolDialog />}
-              <NuevoUsuarioDialog soloDocente={soloDocentes} />
+              {soloDocentes ? <><CargaDocentesDialog /><NuevoUsuarioDialog soloDocente /></> : <AgregarUsuario />}
             </>
           }
         />

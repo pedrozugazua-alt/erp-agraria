@@ -343,19 +343,16 @@ let nid = 1
 function RetiroDialog({ data }: { data: PanolData }) {
   const disponibles = data.items.filter((i) => i.activo)
   const [open, setOpen] = useState(false)
-  const [quien, setQuien] = useState<"persona" | "auxiliar">("persona")
   const [persona, setPersona] = useState("")
-  const [auxiliar, setAuxiliar] = useState("")
   // "entorno:<id>" o el nombre de un lugar fijo (Cocina, Residencias…)
   const [para, setPara] = useState("")
   const [fecha, setFecha] = useState(hoyISO())
   const [obs, setObs] = useState("")
   const [lineas, setLineas] = useState<LineaRetiro[]>([{ id: nid++, itemId: "", cantidad: "1" }])
   const { pending, correr } = useAccion()
-  const reset = () => { setQuien("persona"); setPersona(""); setAuxiliar(""); setPara(""); setFecha(hoyISO()); setObs(""); setLineas([{ id: nid++, itemId: "", cantidad: "1" }]) }
-  const userId = quien === "persona" ? data.personas.find((p) => p.nombre.toLowerCase() === persona.trim().toLowerCase())?.id ?? null : null
-  const nombreAux = auxiliar.trim().replace(/^auxiliar\s+/i, "")
-  const quienRetira = quien === "auxiliar" ? (nombreAux ? `Auxiliar ${nombreAux}` : "") : persona
+  const reset = () => { setPersona(""); setPara(""); setFecha(hoyISO()); setObs(""); setLineas([{ id: nid++, itemId: "", cantidad: "1" }]) }
+  const userId = data.personas.find((p) => p.nombre.toLowerCase() === persona.trim().toLowerCase())?.id ?? null
+  const quienRetira = persona
   const entornoId = para.startsWith("entorno:") ? para.slice(8) : null
   const destino = para && !para.startsWith("entorno:") ? para : null
   return (
@@ -363,22 +360,13 @@ function RetiroDialog({ data }: { data: PanolData }) {
       <DialogTrigger render={<button type="button" className={BOTON_PRINCIPAL}><Plus className="size-4" /> Registrar retiro</button>} />
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader><DialogTitle>Registrar retiro</DialogTitle></DialogHeader>
-        <datalist id="panol-personas">{data.personas.map((p) => <option key={p.id} value={p.nombre} />)}</datalist>
+        <datalist id="panol-personas">
+          {data.personas.map((p) => <option key={p.id} value={p.nombre} />)}
+          {/* Los que se anotaron a mano antes (ej. "Auxiliar Diana") */}
+          {data.auxiliares.map((a) => <option key={a} value={a} />)}
+        </datalist>
         <div className="flex flex-col gap-3">
-          <datalist id="panol-auxiliares">{data.auxiliares.map((a) => <option key={a} value={a.replace(/^auxiliar\s+/i, "")} />)}</datalist>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold text-foreground">¿Quién retira?</span>
-            <div role="group" aria-label="Quién retira" className="grid grid-cols-2 gap-2">
-              {([["persona", "Docente / personal"], ["auxiliar", "Auxiliar"]] as const).map(([k, l]) => (
-                <button key={k} type="button" aria-pressed={quien === k} onClick={() => setQuien(k)}
-                  className={cn("h-10 rounded-xl border-2 text-sm font-bold", quien === k ? "border-primary bg-primary/10 text-primary" : "border-border bg-card")}>{l}</button>
-              ))}
-            </div>
-            {quien === "persona"
-              ? <input list="panol-personas" value={persona} onChange={(e) => setPersona(e.target.value)} placeholder="Buscá o escribí el nombre" className={CAMPO} autoFocus aria-label="Nombre de quien retira" />
-              : <input list="panol-auxiliares" value={auxiliar} onChange={(e) => setAuxiliar(e.target.value)} placeholder="Nombre de la auxiliar (ej. Diana)" className={CAMPO} autoFocus aria-label="Nombre de la auxiliar" />}
-            {quien === "auxiliar" && nombreAux && <p className="text-xs text-muted-foreground">Queda anotado como <b>Auxiliar {nombreAux}</b>.</p>}
-          </div>
+          <Campo label="¿Quién retira?"><input list="panol-personas" value={persona} onChange={(e) => setPersona(e.target.value)} placeholder="Buscá o escribí el nombre (docentes, auxiliares, personal…)" className={CAMPO} autoFocus /></Campo>
           <div className="grid grid-cols-2 gap-3">
             <Campo label="Para (opcional)">
               <select value={para} onChange={(e) => setPara(e.target.value)} className={CAMPO}>

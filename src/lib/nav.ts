@@ -24,7 +24,7 @@ const ALL_ROLES: AppRole[] = [
   "director_provincial", "inspector", "directora",
   "jefe_area", "maestro_seccion", "docente",
   "preceptora", "equipo_orientacion",
-  "administrativo", "presidente_cooperadora", "auxiliar_campo", "panolero",
+  "administrativo", "presidente_cooperadora", "auxiliar_campo", "panolero", "auxiliar",
 ]
 
 // Pañol: lo administran pañoleros, jefes de área y dirección; el resto de
@@ -152,6 +152,7 @@ export const ROL_LABELS: Record<AppRole, string> = {
   administrativo:      "Secretaría",
   presidente_cooperadora: "Pte. Cooperadora",
   auxiliar_campo:      "Auxiliar de Campo",
+  auxiliar:            "Auxiliar",
   operador_plagas:     "Operador/a de Plagas",
   panolero:            "Pañolero/a",
 }
@@ -161,7 +162,7 @@ export const ROL_LABELS: Record<AppRole, string> = {
 export const ROLES_ASIGNABLES: AppRole[] = [
   "directora", "jefe_area", "maestro_seccion", "auxiliar_campo", "docente",
   "preceptora", "equipo_orientacion", "administrativo", "presidente_cooperadora",
-  "panolero", "operador_plagas",
+  "panolero", "operador_plagas", "auxiliar",
 ]
 
 // ────────────────────────────────────────────────────────────────

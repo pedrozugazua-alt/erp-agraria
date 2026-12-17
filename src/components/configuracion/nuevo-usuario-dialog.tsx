@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useState } from "react"
+import { useActionState, useState, useEffect, useRef } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,18 +11,22 @@ import { crearUsuarioConRol } from "@/lib/actions/configuracion"
 import { useFormDialog } from "@/hooks/use-form-dialog"
 import { ROL_LABELS, ROLES_ASIGNABLES } from "@/lib/nav"
 
-export function NuevoUsuarioDialog({ soloDocente = false }: { soloDocente?: boolean } = {}) {
+export function NuevoUsuarioDialog({ soloDocente = false, sinBoton = false, onCerrar }: { soloDocente?: boolean; sinBoton?: boolean; onCerrar?: () => void } = {}) {
   const [result, action, pending] = useActionState(crearUsuarioConRol, null)
   const { open, setOpen, formKey } = useFormDialog(result, pending, "Usuario creado correctamente")
+  // Abierto desde el menú "Agregar usuario": se abre solo y avisa al cerrarse
+  useEffect(() => { if (sinBoton) setOpen(true) }, [sinBoton, setOpen])
+  const abierto = useRef(false)
+  useEffect(() => { if (open) abierto.current = true; else if (abierto.current) onCerrar?.() }, [open, onCerrar])
   const [showPassword, setShowPassword] = useState(false)
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={
+      {!sinBoton && <DialogTrigger render={
         <Button className="bg-primary hover:bg-primary text-white gap-2">
           <UserPlus className="w-4 h-4" /> Crear usuario
         </Button>
-      } />
+      } />}
       <DialogContent className="sm:max-w-md bg-card border-border">
         <DialogHeader>
           <DialogTitle className="text-foreground">Crear nuevo usuario</DialogTitle>

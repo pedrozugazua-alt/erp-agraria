@@ -10,6 +10,7 @@ export type AppRole =
   | "administrativo"
   | "presidente_cooperadora"
   | "auxiliar_campo"
+  | "auxiliar"
   | "operador_plagas"
   | "panolero"
 

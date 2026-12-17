@@ -10,16 +10,16 @@ import { UserPlus } from "lucide-react"
 import { asignarRolPorDni } from "@/lib/actions/configuracion"
 import { ROL_LABELS, ROLES_ASIGNABLES } from "@/lib/nav"
 
-export function AsignarRolDialog() {
+export function AsignarRolDialog({ sinBoton = false, onCerrar }: { sinBoton?: boolean; onCerrar?: () => void } = {}) {
   const [error, action, pending] = useActionState(asignarRolPorDni, null)
 
   return (
-    <Dialog>
-      <DialogTrigger render={
+    <Dialog defaultOpen={sinBoton} onOpenChange={(o) => { if (!o) onCerrar?.() }}>
+      {!sinBoton && <DialogTrigger render={
         <Button className="bg-primary hover:bg-primary text-white gap-2">
           <UserPlus className="w-4 h-4" /> Asignar usuario
         </Button>
-      } />
+      } />}
       <DialogContent className="sm:max-w-md bg-card border-border">
         <DialogHeader>
           <DialogTitle className="text-foreground">Asignar rol a usuario</DialogTitle>

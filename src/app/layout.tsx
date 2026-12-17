@@ -1,18 +1,23 @@
 import type { Metadata, Viewport } from "next"
 import { Toaster } from "sonner"
-import { Manrope, IBM_Plex_Serif } from "next/font/google"
+import localFont from "next/font/local"
 import "./globals.css"
 
-const manrope = Manrope({
+// Fuentes guardadas en el proyecto (src/app/fonts, licencia OFL): bajarlas de
+// Google en cada build fallaba de forma intermitente y tiraba el deploy.
+const manrope = localFont({
   variable: "--font-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  src: [{ path: "./fonts/manrope-latin-wght-normal.woff2", weight: "200 800", style: "normal" }],
+  display: "swap",
 })
 
-const ibmPlexSerif = IBM_Plex_Serif({
+const ibmPlexSerif = localFont({
   variable: "--font-serif",
-  subsets: ["latin"],
-  weight: ["400", "600"],
+  src: [
+    { path: "./fonts/ibm-plex-serif-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-serif-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
+  display: "swap",
 })
 
 
