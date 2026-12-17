@@ -10,7 +10,8 @@ import { Eye, Pencil } from "lucide-react"
 import { toast } from "sonner"
 
 export function PermisosMatriz({ permisos }: { permisos: RolPermisoRow[] }) {
-  const [rol, setRol] = useState<AppRole>(ROLES_CONFIGURABLES[0])
+  // Arranca en Docente (el rol que más se ajusta)
+  const [rol, setRol] = useState<AppRole>(ROLES_CONFIGURABLES.includes("docente") ? "docente" : ROLES_CONFIGURABLES[0])
   const [pending, startTransition] = useTransition()
   // Overrides locales (optimistas) keyed por `${rol}__${modulo}`
   const [local, setLocal] = useState<Record<string, { ver: boolean; editar: boolean }>>({})
@@ -35,12 +36,14 @@ export function PermisosMatriz({ permisos }: { permisos: RolPermisoRow[] }) {
     startTransition(async () => {
       const r = await setPermiso(rol, modulo, ver, editarFinal)
       if (r?.error) toast.error(r.error)
+      else toast.success(`${ROL_LABELS[rol]}: ${modulo} → ${ver ? (editarFinal ? "ve y edita" : "solo ve") : "no ve"}`, { duration: 1800 })
     })
   }
 
   return (
     <div className="space-y-4">
       {/* Selector de rol */}
+      <p className="text-sm font-semibold text-foreground">1. Elegí el rol</p>
       <div className="flex flex-wrap gap-1.5">
         {ROLES_CONFIGURABLES.map((r) => (
           <button
@@ -57,11 +60,10 @@ export function PermisosMatriz({ permisos }: { permisos: RolPermisoRow[] }) {
         ))}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Configurá qué <span className="font-medium">ve</span> y qué puede <span className="font-medium">editar</span> el rol{" "}
-        <span className="font-medium text-success">{ROL_LABELS[rol]}</span>. Directora, inspector y director provincial
-        siempre tienen acceso total.
-      </p>
+      <div className="sticky top-14 z-20 rounded-xl border-2 border-primary bg-primary/10 px-4 py-3 backdrop-blur">
+        <p className="text-base font-extrabold text-foreground">2. Estás cambiando los permisos de: <span className="text-primary">{ROL_LABELS[rol]}</span></p>
+        <p className="text-xs text-muted-foreground">Cada tilde se guarda al instante. Dirección, jefes de área, inspector y director provincial tienen acceso total siempre.</p>
+      </div>
 
       <div className="space-y-4">
         {NAV.map((sec, i) => {
