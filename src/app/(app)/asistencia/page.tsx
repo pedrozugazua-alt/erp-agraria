@@ -16,7 +16,7 @@ import { CicloSinDatos } from "@/components/academico/ciclo-sin-datos"
 import { AsistenciaGrid } from "@/components/asistencia/asistencia-grid"
 import { CursoSelector } from "@/components/asistencia/curso-selector"
 import { InasistenciasMensuales } from "@/components/asistencia/inasistencias-mensuales"
-import { getInasistenciasMensualesCurso, getResumenAsistenciaCursos } from "@/lib/queries/inasistencias-mensuales"
+import { getInasistenciasMensualesCurso, getResumenAsistenciaCursos, getFaltasDiariasPorMes } from "@/lib/queries/inasistencias-mensuales"
 import { AsistenciaResumen } from "@/components/asistencia/asistencia-resumen"
 import { AlumnoLink } from "@/components/academico/alumno-link"
 
@@ -109,6 +109,7 @@ export default async function AsistenciaPage({
     ? await getResumenAsistenciaCursos(ciclo.id, cursos.map((c) => c.id)).catch(() => ({}))
     : {}
 
+  const diariosMes = cursoId && tab === "mensual" ? await getFaltasDiariasPorMes(cursoId, ciclo.id).catch(() => ({})) : {}
   const mensuales = cursoId && tab === "mensual"
     ? await getInasistenciasMensualesCurso(cursoId, ciclo.id).catch(() => [])
     : []
@@ -205,7 +206,8 @@ export default async function AsistenciaPage({
         {!cursoId ? (
           <AsistenciaResumen cursos={cursos} resumen={resumenCursos} />
         ) : tab === "mensual" ? (
-          <InasistenciasMensuales alumnos={alumnos} registros={mensuales} cursoLabel={cursoLabel} />
+          <InasistenciasMensuales key={cursoId} alumnos={alumnos} registros={mensuales} diarios={diariosMes} cursoLabel={cursoLabel}
+            cursoId={cursoId} cicloId={ciclo.id} anio={Number(ciclo.anio)} puedeEditar={puedeEditar} />
         ) : tab === "estadisticas" ? (
           /* ── Estadísticas ── */
           <div className="space-y-4">

@@ -109,3 +109,21 @@ export async function getResumenAsistenciaCursos(cicloId: string, cursoIds: stri
   }
   return out
 }
+
+/**
+ * Faltas por mes que salen del registro DIARIO (para los meses sin planilla):
+ * "alumno|mes" → faltas (ausente sin justificar) y jornadas registradas.
+ */
+export async function getFaltasDiariasPorMes(cursoId: string, cicloId: string): Promise<Record<string, { faltas: number; dias: number }>> {
+  const sb = await createClient()
+  const rows = await fetchAll<{ alumno_id: string; fecha: string; presente: boolean; justificado: boolean }>((a, b) =>
+    sb.from("asistencia").select("alumno_id, fecha, presente, justificado").eq("curso_id", cursoId).eq("ciclo_lectivo_id", cicloId).range(a, b))
+  const out: Record<string, { faltas: number; dias: number }> = {}
+  for (const r of rows) {
+    const k = `${r.alumno_id}|${Number(r.fecha.slice(5, 7))}`
+    const x = (out[k] ??= { faltas: 0, dias: 0 })
+    x.dias++
+    if (!r.presente && !r.justificado) x.faltas++
+  }
+  return out
+}
