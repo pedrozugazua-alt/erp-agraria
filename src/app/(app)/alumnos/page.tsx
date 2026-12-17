@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation"
+import { CriterioAlertasDialog } from "@/components/academico/criterio-alertas-dialog"
+import { AJUSTAN_ALERTAS } from "@/lib/alertas-criterio"
 import Link from "next/link"
 import { ChevronRight, Home, Moon, Sun, ClipboardCheck } from "lucide-react"
 import { requireVer } from "@/lib/auth/gate"
@@ -165,7 +167,7 @@ export default async function AlumnosPage({ searchParams }: { searchParams: Prom
                 <p className="flex items-center gap-1 text-xs text-muted-foreground"><Moon className="size-3" /> noche</p></div>
             </div>
           </KpiCell>
-          <KpiCell label="Trayectorias">
+          <KpiCell label="Trayectorias" accion={alertas && AJUSTAN_ALERTAS.includes(g.rol) ? <CriterioAlertasDialog criterio={alertas.criterio} senales={alertas.senales} /> : undefined}>
             <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
               <div className="bg-danger" style={{ width: `${(nRojo / totalT) * 100}%` }} />
               <div className="bg-warning" style={{ width: `${(nAmarillo / totalT) * 100}%` }} />

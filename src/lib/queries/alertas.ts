@@ -1,6 +1,15 @@
 import { createClient } from "@/lib/supabase/server"
 import { fetchAll } from "@/lib/supabase/fetch-all"
 import { combinarAusentismo, getInasistenciasMensualesCiclo } from "@/lib/queries/inasistencias-mensuales"
+import { clasificar, normalizarCriterio, CRITERIO_DEFAULT, type CriterioAlertas, type SenalesAlumno } from "@/lib/alertas-criterio"
+
+/** Criterio configurado por la escuela (o el de siempre si no hay / falta la tabla). */
+export async function getCriterioAlertas(escuelaId: string): Promise<CriterioAlertas> {
+  const sb = await createClient()
+  const { data, error } = await sb.from("escuela_config").select("config").eq("escuela_id", escuelaId).maybeSingle()
+  if (error || !data) return CRITERIO_DEFAULT
+  return normalizarCriterio((data as { config: { alertas?: unknown } | null }).config?.alertas)
+}
 
 // ────────────────────────────────────────────────────────────────────────
 // Alertas pedagógicas / alumnos en riesgo (secciones 1 y 5/6 del spec).
@@ -42,6 +51,9 @@ export interface AlertasData {
   alto: number
   medio: number
   sinAlerta: number
+  /** Señales crudas de todos los evaluados (para la vista previa al ajustar el criterio). */
+  senales: SenalesAlumno[]
+  criterio: CriterioAlertas
 }
 
 export interface AlertasFiltros {
@@ -51,7 +63,7 @@ export interface AlertasFiltros {
   faltasUmbral?: number
 }
 
-const EMPTY: AlertasData = { alumnos: [], totalEvaluados: 0, alto: 0, medio: 0, sinAlerta: 0 }
+const EMPTY: AlertasData = { alumnos: [], totalEvaluados: 0, alto: 0, medio: 0, sinAlerta: 0, senales: [], criterio: CRITERIO_DEFAULT }
 
 export async function getAlertasPedagogicas(
   escuelaId: string,
@@ -59,7 +71,8 @@ export async function getAlertasPedagogicas(
   filtros: AlertasFiltros = {},
 ): Promise<AlertasData> {
   const supabase = await createClient()
-  const faltasUmbral = filtros.faltasUmbral ?? 20
+  const base = await getCriterioAlertas(escuelaId)
+  const criterio = filtros.faltasUmbral != null ? { ...base, faltasCritico: filtros.faltasUmbral } : base
 
   // Cursos del ciclo (+ filtro)
   const { data: cursosData } = await supabase
@@ -73,7 +86,7 @@ export async function getAlertasPedagogicas(
   }[]
   if (filtros.cursoId) cursos = cursos.filter((c) => c.id === filtros.cursoId)
   const cursoIds = cursos.map((c) => c.id)
-  if (!cursoIds.length) return EMPTY
+  if (!cursoIds.length) return { ...EMPTY, criterio }
 
   // Universo de alumnos = inscriptos del ciclo en esos cursos
   const inscripciones = await safe(async () => {
@@ -104,7 +117,7 @@ export async function getAlertasPedagogicas(
     })
   }
   const alumnoIds = [...alumnoInfo.keys()]
-  if (!alumnoIds.length) return EMPTY
+  if (!alumnoIds.length) return { ...EMPTY, criterio }
 
   const [estados, asistencia, calificaciones, avances] = await Promise.all([
     safe(async () => {
@@ -187,50 +200,20 @@ export async function getAlertasPedagogicas(
   let alto = 0, medio = 0, sinAlerta = 0
   const totalEvaluados = alumnoIds.length
 
+  const senales: SenalesAlumno[] = []
   for (const id of alumnoIds) {
     const info = alumnoInfo.get(id)!
-    const nDesap = desaprobadas.get(id) ?? 0
-    const nRec = recursadas.get(id) ?? 0
-    const nPend = pendientes.get(id) ?? 0
     const a = asist.get(id)
-    const ausPct = a && a.total > 0 ? Math.round((a.aus / a.total) * 100) : 0
-
-    const nDisc = discontinua.get(id) ?? 0
-    const nProc = enProceso.get(id) ?? 0
-
-    const faltasGrave = a != null && a.total > 0 && ausPct > faltasUmbral
-    const faltasMedio = a != null && a.total > 0 && ausPct > Math.floor(faltasUmbral / 2)
-
-    // Nivel. Crítico = faltas sobre el umbral o DOS señales graves juntas: con
-    // una sola alcanzaba y el 60% de la escuela quedaba "crítica" (no priorizaba).
-    const graves = [nRec > 0, nDesap >= 3, nDisc > 0, nProc >= 4].filter(Boolean).length
-    const esAlto = faltasGrave || graves >= 2
-    const esMedio = graves === 1 || nDesap >= 1 || nPend > 0 || faltasMedio || nProc > 0
-
-    if (!esAlto && !esMedio) { sinAlerta++; continue }
-
-    const factores: FactorAlerta[] = []
-    if (nDisc > 0) factores.push({ tipo: "discontinua", texto: `${nDisc} discontinua${nDisc !== 1 ? "s" : ""}`, grave: true })
-    if (nRec > 0) factores.push({ tipo: "recursadas", texto: `${nRec} recursada${nRec !== 1 ? "s" : ""}`, grave: true })
-    if (nDesap > 0) factores.push({ tipo: "desaprobadas", texto: `${nDesap} desaprobada${nDesap !== 1 ? "s" : ""}`, grave: nDesap >= 3 })
-    if (a && a.total > 0 && ausPct > Math.floor(faltasUmbral / 2))
-      factores.push({ tipo: "faltas", texto: `${ausPct}% faltas`, grave: faltasGrave })
-    if (nProc > 0) factores.push({ tipo: "en_proceso", texto: `${nProc} en proceso`, grave: nProc >= 4 })
-    if (nPend > 0) factores.push({ tipo: "pendientes", texto: `${nPend} pendiente${nPend !== 1 ? "s" : ""}`, grave: false })
-
-    const nivel: NivelRiesgo = esAlto ? "alto" : "medio"
+    const sen: SenalesAlumno = {
+      desaprobadas: desaprobadas.get(id) ?? 0, recursadas: recursadas.get(id) ?? 0, pendientes: pendientes.get(id) ?? 0,
+      ted: discontinua.get(id) ?? 0, tep: enProceso.get(id) ?? 0,
+      faltasPct: a && a.total > 0 ? Math.round((a.aus / a.total) * 100) : null,
+    }
+    senales.push(sen)
+    const { nivel, factores } = clasificar(sen, criterio)
+    if (!nivel) { sinAlerta++; continue }
     if (nivel === "alto") alto++; else medio++
-
-    alumnos.push({
-      alumno_id: id,
-      nombre: info.nombre,
-      apellido: info.apellido,
-      dni: info.dni,
-      curso_label: info.curso_label,
-      anio: info.anio,
-      nivel,
-      factores,
-    })
+    alumnos.push({ alumno_id: id, nombre: info.nombre, apellido: info.apellido, dni: info.dni, curso_label: info.curso_label, anio: info.anio, nivel, factores })
   }
 
   // Filtros de UI
@@ -251,7 +234,7 @@ export async function getAlertasPedagogicas(
       a.apellido.localeCompare(b.apellido),
   )
 
-  return { alumnos: filtrados, totalEvaluados, alto, medio, sinAlerta }
+  return { alumnos: filtrados, totalEvaluados, alto, medio, sinAlerta, senales, criterio }
 }
 
 async function safe<T>(fn: () => Promise<T[]>): Promise<T[]> {

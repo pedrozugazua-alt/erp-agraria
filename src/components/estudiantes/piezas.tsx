@@ -32,9 +32,11 @@ export function KpiStrip({ children, className }: { children: React.ReactNode; c
 }
 
 export function KpiCell({
-  label, valor, unidad, sub, tono = "neutral", href, children,
+  label, valor, unidad, sub, tono = "neutral", href, children, accion,
 }: {
   label: string
+  /** Botón chico al lado del título (ej. ajustar criterio). */
+  accion?: React.ReactNode
   valor?: React.ReactNode
   unidad?: string
   sub?: React.ReactNode
@@ -44,7 +46,9 @@ export function KpiCell({
 }) {
   const body = (
     <>
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      {accion ? (
+        <div className="flex items-center justify-between gap-2"><p className="text-xs font-medium text-muted-foreground">{label}</p>{accion}</div>
+      ) : <p className="text-xs font-medium text-muted-foreground">{label}</p>}
       {valor != null && (
         <p className="mt-1 flex items-baseline gap-1.5">
           <span className={cn("font-mono text-2xl font-bold leading-none tabular", CIFRA[tono])}>{valor}</span>
