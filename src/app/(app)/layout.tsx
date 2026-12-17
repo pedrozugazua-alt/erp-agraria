@@ -36,7 +36,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         escuelaNombre={activeRole.escuelas?.nombre ?? "Mi Escuela"}
         permisos={permisos}
       />
-      <SidebarInset className="min-w-0 bg-background">
+      {/* overflow-x-clip: nada puede ensanchar la página en el celular (las tablas anchas scrollean en su propia caja) */}
+      <SidebarInset className="min-w-0 overflow-x-clip bg-background">
         {/* pb-16 en mobile: deja lugar a la barra inferior para que no tape el
             último bloque de contenido ni los botones de un formulario. */}
         <div className="pb-16 md:pb-0">{children}</div>

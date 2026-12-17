@@ -184,6 +184,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Que ningún elemento corra la página de costado en el celular */
+    overflow-x: clip;
   }
   html {
     @apply font-sans;

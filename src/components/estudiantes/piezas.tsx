@@ -47,7 +47,7 @@ export function KpiCell({
   const body = (
     <>
       {accion ? (
-        <div className="flex items-center justify-between gap-2"><p className="text-xs font-medium text-muted-foreground">{label}</p>{accion}</div>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2"><p className="text-xs font-medium text-muted-foreground">{label}</p>{accion}</div>
       ) : <p className="text-xs font-medium text-muted-foreground">{label}</p>}
       {valor != null && (
         <p className="mt-1 flex items-baseline gap-1.5">
