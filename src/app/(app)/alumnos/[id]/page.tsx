@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation"
+import { getCriterioAlertas } from "@/lib/queries/alertas"
 import Link from "next/link"
 import { requireVer } from "@/lib/auth/gate"
 import { getAlumnoById, getDocumentosAlumno } from "@/lib/queries/alumnos"
@@ -71,6 +72,7 @@ export default async function AlumnoDetailPage({
     cicloActivo ? getCursoIdAlumno(id, cicloActivo.id).catch(() => null) : Promise.resolve(null),
   ])
   const catalogo = puedeCorregir ? await getMaterias(escuelaId).catch(() => []) : []
+  const criterioAlertas = await getCriterioAlertas(escuelaId)
   const cursosCiclo = cicloActivo && puedeEditar ? await getCursos(escuelaId, cicloActivo.id).catch(() => []) : []
   const { materias, periodos } = academico
 
@@ -148,7 +150,7 @@ export default async function AlumnoDetailPage({
 
           <TabsContent value="resumen" className="mt-4">
             <AlumnoResumen alumnoId={alumno.id} activo={activo} asistencia={asistencia} alerta={alerta}
-              nActas={actas.length} intervenciones={intervenciones.items} hoy={hoy} />
+              nActas={actas.length} intervenciones={intervenciones.items} hoy={hoy} criterio={criterioAlertas} />
           </TabsContent>
 
           <TabsContent value="asistencia" className="mt-4">

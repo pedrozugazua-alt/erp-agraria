@@ -1,5 +1,6 @@
 ﻿import { redirect } from "next/navigation"
 import Link from "next/link"
+import { getCriterioAlertas } from "@/lib/queries/alertas"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { requireVer } from "@/lib/auth/gate"
 import { editarModulo } from "@/lib/permisos"
@@ -67,6 +68,7 @@ export default async function AsistenciaPage({
   }
 
   const cursos = await getCursos(escuelaId, ciclo.id).catch(() => [])
+  const criterio = await getCriterioAlertas(escuelaId)
   const { semana: semanaParam, cursoId, tab = "registro" } = await searchParams
 
   // Week calculation
@@ -258,9 +260,9 @@ export default async function AsistenciaPage({
                         <td className="px-3 py-2.5 text-center">
                           {e.total > 0 ? (
                             <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded ${
-                              e.pct >= 85 ? "bg-success-muted text-success"
-                              : e.pct >= 70 ? "bg-warning-muted text-warning"
-                              : "bg-danger-muted text-danger"
+                              100 - e.pct > criterio.faltasCritico ? "bg-danger-muted text-danger"
+                              : 100 - e.pct > criterio.faltasObservacion ? "bg-warning-muted text-warning"
+                              : "bg-success-muted text-success"
                             }`}>
                               {e.pct}%
                             </span>

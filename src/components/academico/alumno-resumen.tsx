@@ -1,3 +1,4 @@
+import { CRITERIO_DEFAULT, type CriterioAlertas } from "@/lib/alertas-criterio"
 import Link from "next/link"
 import { UserMinus, ChevronRight, Plus, CalendarClock } from "lucide-react"
 import { KpiStrip, KpiCell } from "@/components/estudiantes/piezas"
@@ -49,8 +50,10 @@ export function BajaBanner({ estado, evento }: { estado: string; evento: { fecha
 }
 
 export function AlumnoResumen({
-  alumnoId, activo, asistencia, alerta, nActas, intervenciones, hoy,
+  alumnoId, activo, asistencia, alerta, nActas, intervenciones, hoy, criterio = CRITERIO_DEFAULT,
 }: {
+  /** Criterio de alertas de la escuela (cortes de % de faltas). */
+  criterio?: CriterioAlertas
   alumnoId: string
   activo: boolean
   asistencia: AsistenciaAlumno | null
@@ -98,7 +101,7 @@ export function AlumnoResumen({
       <KpiStrip>
         <KpiCell label="Asistencia" href={`/alumnos/${alumnoId}?tab=asistencia`}
           valor={asistencia?.pctAsistencia != null ? `${asistencia.pctAsistencia}%` : "—"}
-          tono={asistencia?.pctAsistencia == null ? "neutral" : asistencia.pctAsistencia >= 85 ? "exito" : asistencia.pctAsistencia >= 75 ? "atencion" : "riesgo"}
+          tono={asistencia?.pctAsistencia == null ? "neutral" : 100 - asistencia.pctAsistencia > criterio.faltasCritico ? "riesgo" : 100 - asistencia.pctAsistencia > criterio.faltasObservacion ? "atencion" : "exito"}
           sub={asistencia ? `${asistencia.faltas} faltas en ${asistencia.jornadas} jornadas` : "sin registros"} />
         <KpiCell label="Materias en riesgo" href={`/alumnos/${alumnoId}?tab=academico`}
           valor={desap.length} tono={desap.length ? "riesgo" : "exito"}

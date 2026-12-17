@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { CriterioAlertasDialog } from "@/components/academico/criterio-alertas-dialog"
-import { AJUSTAN_ALERTAS } from "@/lib/alertas-criterio"
+import { AJUSTAN_ALERTAS, CRITERIO_DEFAULT } from "@/lib/alertas-criterio"
 import Link from "next/link"
 import { ChevronRight, Home, Moon, Sun, ClipboardCheck } from "lucide-react"
 import { requireVer } from "@/lib/auth/gate"
@@ -269,7 +269,10 @@ export default async function AlumnosPage({ searchParams }: { searchParams: Prom
                               {curso.visibles.map((a) => {
                                 const r = RIESGO[nivelDe(a.id)]
                                 const pct = asistPct.get(a.id)
-                                const colorAsist = pct == null ? "" : pct >= 85 ? "bg-success" : pct >= 75 ? "bg-warning" : "bg-danger"
+                                // Mismos cortes que el criterio de alertas (% de faltas = 100 − asistencia)
+                                const faltasPct = pct == null ? null : 100 - pct
+                                const crit = alertas?.criterio ?? CRITERIO_DEFAULT
+                                const colorAsist = faltasPct == null ? "" : faltasPct > crit.faltasCritico ? "bg-danger" : faltasPct > crit.faltasObservacion ? "bg-warning" : "bg-success"
                                 const url = `/alumnos/${a.id}`
                                 return (
                                   <tr key={a.id} className={cn("border-t border-border/70 transition-colors", a.activo ? "hover:bg-muted/50" : "bg-danger-muted/50 hover:bg-danger-muted")}>
