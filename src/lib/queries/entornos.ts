@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { fetchAll } from "@/lib/supabase/fetch-all"
 import type { EntornoTipo, MovimientoTipo, UnidadMedida } from "@/types/database"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 export interface EntornoConDetalle {
   id: string
@@ -297,7 +298,7 @@ export async function getMovimientos(
       lotes(codigo),
       entorno_origen_rel:entornos!entorno_origen(id, nombre, tipo),
       entorno_destino_rel:entornos!entorno_destino(id, nombre, tipo),
-      alumnos(nombre, apellido),
+      alumnos(id, nombre, apellido),
       registrador:profiles!registrado_por(nombre, apellido)
     `)
     .eq("escuela_id", escuelaId)

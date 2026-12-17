@@ -1,6 +1,7 @@
 import { StatusChip } from "@/components/ui/status-chip"
 import { ExcelButton } from "@/components/export/excel-button"
 import type { InasistenciaMensual } from "@/lib/queries/inasistencias-mensuales"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 // 1er cuatrimestre según la planilla institucional: marzo a junio; julio abre el 2°.
@@ -93,7 +94,7 @@ export function InasistenciasMensuales({
               const s = semaforo(f.c1)
               return (
                 <tr key={f.a.id} className="hover:bg-background">
-                  <td className="whitespace-nowrap px-4 py-2 text-xs font-medium text-foreground">{f.a.apellido}, {f.a.nombre}</td>
+                  <td className="whitespace-nowrap px-4 py-2 text-xs font-medium text-foreground"><AlumnoLink id={f.a.id} apellido={f.a.apellido} nombre={f.a.nombre} /></td>
                   {f.porMes.map((r, i) => (
                     <td key={i} className="px-2 py-2 text-center font-mono text-xs tabular-nums text-muted-foreground">
                       {r ? fmt(r.faltas) : "·"}

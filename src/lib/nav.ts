@@ -28,10 +28,10 @@ const ALL_ROLES: AppRole[] = [
 // Pañol: lo administran pañoleros, jefes de área y dirección; el resto de
 // producción entra a hacer pedidos.
 export const PANOL_ROLES: AppRole[] = [
-  "director_provincial", "inspector", "directora", "administrativo",
+  "director_provincial", "inspector", "directora",
   "jefe_area", "maestro_seccion", "auxiliar_campo", "panolero",
 ]
-export const PANOL_ADMIN_POR_DEFECTO: AppRole[] = ["directora", "director_provincial", "inspector", "jefe_area", "administrativo", "panolero"]
+export const PANOL_ADMIN_POR_DEFECTO: AppRole[] = ["directora", "director_provincial", "inspector", "jefe_area", "panolero"]
 
 const SCHOOL_MANAGEMENT: AppRole[] = [
   "director_provincial", "inspector", "directora", "administrativo",
@@ -71,10 +71,11 @@ export const NAV: NavSection[] = [
     items: [
       { label: "Cargar", href: "/cargar", icon: "plus-circle", roles: PRODUCTION_ROLES, soloMovil: true },
       { label: "Entornos", href: "/entornos", icon: "sprout", roles: PRODUCTION_ROLES },
-      { label: "Ventas y salidas", href: "/salidas", icon: "shopping-cart", roles: [...PRODUCTION_ROLES, "administrativo", "presidente_cooperadora"] },
+      // Secretaría no ve producción por defecto (se habilita en Configuración → Permisos)
+      { label: "Ventas y salidas", href: "/salidas", icon: "shopping-cart", roles: [...PRODUCTION_ROLES, "presidente_cooperadora"] },
       // Flota = Vehículos + Combustibles (pestañas dentro de la página)
       { label: "Flota", href: "/vehiculos", icon: "truck", roles: FLOTA_ROLES },
-      // El pañol vive dentro de Entornos; acceso directo solo para quien no ve Entornos (pañolero, secretaría)
+      // El pañol vive dentro de Entornos; acceso directo solo para quien no ve Entornos (pañolero)
       { label: "Pañol", href: "/panol", icon: "wrench", roles: PANOL_ROLES.filter((r) => !PRODUCTION_ROLES.includes(r)) },
       { label: "Combustibles", href: "/combustibles", icon: "fuel", roles: FLOTA_ROLES, oculto: true },
       { label: "Control de Plagas", href: "/plagas", icon: "bug", roles: PLAGAS_ROLES, oculto: true },
@@ -182,7 +183,7 @@ export const QUICK_NAV: Partial<Record<AppRole, string[]>> = {
   preceptora:      ["/dashboard", "/alumnos", "/asistencia/lista", "/alertas"],
   equipo_orientacion: ["/dashboard", "/alumnos", "/alertas", "/reeb"],
   // Gestión: plata y papeles.
-  administrativo:  ["/dashboard", "/cooperadora", "/salidas", "/alumnos"],
+  administrativo:  ["/dashboard", "/cooperadora", "/finanzas", "/alumnos"],
   presidente_cooperadora: ["/dashboard", "/cooperadora", "/finanzas", "/salidas"],
   // Dirección: mirada macro.
   directora:           ["/dashboard", "/alumnos", "/entornos", "/cooperadora"],

@@ -81,6 +81,7 @@ import type { EntornoConfig } from "@/lib/queries/entornos"
 import { fechaLocal } from "@/lib/utils"
 import { getPedidosPanolEntorno } from "@/lib/queries/panol"
 import { PedidosPanol } from "@/components/panol/panol-vista"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 function ConfigResumen({ tipo, config }: { tipo: string; config: EntornoConfig }) {
   const data = config[tipo as keyof EntornoConfig] as Record<string, unknown> | undefined
@@ -807,7 +808,7 @@ export default async function EntornoDetailPage({ params }: { params: Promise<{ 
                       const prod = m.productos as { nombre: string } | null
                       const recurso = m.recursos as { nombre: string } | null
                       const lote = m.lotes as { codigo: string } | null
-                      const alumno = m.alumnos as { nombre: string; apellido: string } | null
+                      const alumno = m.alumnos as { id?: string; nombre: string; apellido: string } | null
                       const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
                       const origen = m.entorno_origen_rel?.nombre ?? null
                       const destino = m.entorno_destino_rel?.nombre ?? (m.destino_especial ? cap(m.destino_especial) : null)
@@ -835,7 +836,7 @@ export default async function EntornoDetailPage({ params }: { params: Promise<{ 
                             {lote?.codigo ?? "—"}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground hidden lg:table-cell">
-                            {alumno ? `${alumno.apellido}, ${alumno.nombre}` : "—"}
+                            {alumno ? (alumno.id ? <AlumnoLink id={alumno.id} apellido={alumno.apellido} nombre={alumno.nombre} /> : `${alumno.apellido}, ${alumno.nombre}`) : "—"}
                           </TableCell>
                           <TableCell className="text-right">
                             {puedeEditarEnt && (

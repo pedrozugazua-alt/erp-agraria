@@ -10,6 +10,7 @@ import { NuevoGrupoDialog } from "@/components/academico/nuevo-grupo-dialog"
 import { EntornoTipoBadge } from "@/components/entornos/entorno-tipo-badge"
 import { Badge } from "@/components/ui/badge"
 import type { EntornoTipo } from "@/types/database"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 const PUEDE_GESTIONAR = ["directora", "jefe_area", "maestro_seccion", "director_provincial", "inspector"]
 
@@ -124,12 +125,10 @@ export default async function PasantiasPage() {
                             {grupo._alumnos
                               .sort((a, b) => a.apellido.localeCompare(b.apellido))
                               .map((a) => (
-                                <span
-                                  key={a.id}
+                                <AlumnoLink
+                                  key={a.id} id={a.id} apellido={a.apellido} nombre={a.nombre}
                                   className="text-xs bg-muted text-foreground px-2 py-0.5 rounded-full"
-                                >
-                                  {a.apellido}, {a.nombre}
-                                </span>
+                                />
                               ))}
                           </div>
                         )}

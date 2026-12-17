@@ -4,6 +4,7 @@ import { conCarga } from "@/lib/navegacion"
 import { useRouter } from "next/navigation"
 import type { Materia } from "@/lib/queries/academico"
 import type { PeriodoEvaluacion, CalificacionBoletinRow } from "@/lib/queries/calificaciones"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 const NOTA_STYLE = (nota: number | null): string => {
   if (nota == null) return "text-[#c0b8a8]"
@@ -77,7 +78,7 @@ export function BoletinAlumno({ alumnos, materias, periodos, calificaciones, alu
               {alumnoActual.nombre[0]}{alumnoActual.apellido[0]}
             </div>
             <div>
-              <p className="text-sm font-semibold text-[#111827]">{alumnoActual.apellido}, {alumnoActual.nombre}</p>
+              <p className="text-sm font-semibold text-[#111827]"><AlumnoLink id={alumnoActual.id} apellido={alumnoActual.apellido} nombre={alumnoActual.nombre} /></p>
               <p className="text-xs text-[#6b7280]">{materias.length} materia{materias.length !== 1 ? "s" : ""}</p>
             </div>
           </div>

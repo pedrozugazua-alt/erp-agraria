@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { pasarDeAnio, type DecisionPromocion } from "@/lib/actions/alumno-movimientos"
 import { BOTON_PRINCIPAL } from "@/components/ui/molde"
 import { cn } from "@/lib/utils"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 const MARCA_A_DECISION: Record<string, DecisionPromocion> = { promovido: "pasa", repite: "repite", egresado: "egresa", no_sigue: "no_sigue" }
 
@@ -49,7 +50,7 @@ export function PasarDeAnio({ cursoId, anio, division, alumnos }: {
       <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
         {alumnos.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-            <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">{a.apellido}, {a.nombre}</span>
+            <span className="min-w-0 flex-1 text-sm font-semibold text-foreground"><AlumnoLink id={a.id} apellido={a.apellido} nombre={a.nombre} /></span>
             <div role="group" aria-label={`Qué pasa con ${a.apellido}`} className="flex rounded-[10px] bg-muted p-[3px]">
               {opciones.map((o) => (
                 <button key={o.id} type="button" aria-pressed={dec[a.id] === o.id} onClick={() => setDec((p) => ({ ...p, [a.id]: o.id }))}

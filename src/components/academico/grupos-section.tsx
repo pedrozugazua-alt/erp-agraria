@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import type { GrupoConAlumnos, RotacionGrupo } from "@/lib/queries/alumnos"
 import type { AlumnoConCurso, Curso } from "@/lib/queries/academico"
 import { fechaLocal } from "@/lib/utils"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 interface Props {
   cicloId: string
@@ -194,7 +195,7 @@ function GrupoCard({
               <div className="flex flex-wrap gap-2">
                 {grupo.alumnos.map((a) => (
                   <div key={a.id} className="flex items-center gap-1.5 bg-muted rounded-full pl-2 pr-1 py-0.5">
-                    <span className="text-xs text-foreground">{a.apellido}, {a.nombre}</span>
+                    <AlumnoLink id={a.id} apellido={a.apellido} nombre={a.nombre} className="text-xs text-foreground" />
                     {puedeGestionar && (
                       <form action={toggleAlumnoGrupo}>
                         <input type="hidden" name="alumno_id" value={a.id} />

@@ -9,6 +9,7 @@ import { CheckCheck, ChevronLeft, ChevronRight, Home } from "lucide-react"
 import { registrarAsistencia, marcarTodosPresente } from "@/lib/actions/asistencia"
 import type { EstadoAsistencia } from "@/lib/queries/asistencia"
 import { cn } from "@/lib/utils"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 type Estado = Exclude<EstadoAsistencia, null>
 
@@ -141,7 +142,7 @@ export function TomarLista({ cursoId, cursoLabel, cicloId, fecha, hoy, alumnos, 
                 foco === i && "ring-2 ring-inset ring-primary/40")}>
               <span className="w-6 shrink-0 text-right font-mono text-label text-muted-foreground">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-foreground"><b className="font-semibold">{a.apellido}</b>, {a.nombre}</p>
+                <p className="truncate text-sm text-foreground"><AlumnoLink id={a.id} apellido={a.apellido} nombre={a.nombre} negrita /></p>
                 {a.residente && <p className="flex items-center gap-1 text-label text-info"><Home className="size-3" /> Residente</p>}
               </div>
               <div className="flex shrink-0 gap-1">

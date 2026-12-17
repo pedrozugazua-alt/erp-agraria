@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import { toast } from "sonner"
 import { guardarNotaAvance } from "@/lib/actions/notas-avance"
 import { VALORACIONES, type Valoracion } from "@/lib/notas-avance-config"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 interface AlumnoMin { id: string; nombre: string; apellido: string }
 interface NotaInicial { alumno_id: string; valoracion: Valoracion | null; observaciones: string | null }
@@ -100,7 +101,7 @@ export function NotasAvanceGrid({
           return (
             <div key={a.id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-4 py-3">
               <span className="text-sm font-medium text-foreground sm:w-56 shrink-0">
-                {a.apellido}, {a.nombre}
+                <AlumnoLink id={a.id} apellido={a.apellido} nombre={a.nombre} />
               </span>
 
               <div

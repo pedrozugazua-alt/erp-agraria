@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ChevronDown, FileText, User, Package, ArrowRight } from "lucide-react"
 import { MovimientoTipoBadge } from "@/components/movimientos/movimiento-tipo-badge"
 import type { MovimientoRow } from "@/lib/queries/entornos"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 interface Props {
   movimientos: MovimientoRow[]
@@ -30,7 +31,7 @@ function MovimientoCard({ m, expanded, onToggle }: { m: MovimientoRow; expanded:
   const prod = m.productos as { nombre: string } | null
   const recurso = m.recursos as { nombre: string } | null
   const lote = m.lotes as { codigo: string } | null
-  const alumno = m.alumnos as { nombre: string; apellido: string } | null
+  const alumno = m.alumnos as { id?: string; nombre: string; apellido: string } | null
   const origen = m.entorno_origen_rel as { id: string; nombre: string } | null
   const destino = m.entorno_destino_rel as { id: string; nombre: string } | null
   const productoNombre = prod?.nombre ?? recurso?.nombre ?? "—"
@@ -99,7 +100,7 @@ function MovimientoCard({ m, expanded, onToggle }: { m: MovimientoRow; expanded:
           {alumno && (
             <div className="flex items-center gap-2">
               <User className="w-3.5 h-3.5 text-muted-foreground" />
-              <p className="text-foreground">Registró: {alumno.apellido}, {alumno.nombre}</p>
+              <p className="text-foreground">Registró: {alumno.id ? <AlumnoLink id={alumno.id} apellido={alumno.apellido} nombre={alumno.nombre} /> : `${alumno.apellido}, ${alumno.nombre}`}</p>
             </div>
           )}
           {lote && (

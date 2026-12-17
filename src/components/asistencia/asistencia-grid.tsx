@@ -3,6 +3,7 @@
 import { useTransition, useState } from "react"
 import { registrarAsistencia, marcarTodosPresente } from "@/lib/actions/asistencia"
 import type { EstadoAsistencia } from "@/lib/queries/asistencia"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 const ESTADOS: EstadoAsistencia[] = ["presente", "ausente", "justificado", null]
 
@@ -113,7 +114,7 @@ export function AsistenciaGrid({ alumnos, dias, registrosIniciales, cursoId, cic
                   <td className="sticky left-0 z-10 border-r border-border bg-card px-4 py-2 group-hover:bg-muted">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-foreground">
-                        {alumno.apellido}, {alumno.nombre}
+                        <AlumnoLink id={alumno.id} apellido={alumno.apellido} nombre={alumno.nombre} />
                       </span>
                       <div className="flex gap-1 shrink-0">
                         {semPresente > 0 && (

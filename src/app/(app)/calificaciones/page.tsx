@@ -25,6 +25,7 @@ import { BoletinAlumno } from "@/components/calificaciones/boletin-alumno"
 import { NuevoPeriodoDialog } from "@/components/calificaciones/nuevo-periodo-dialog"
 import { CursoSelector, PeriodoSelector, CrearPeriodosDefaultButton } from "@/components/calificaciones/selectors"
 import { CursosResumen } from "@/components/calificaciones/cursos-resumen"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 const PUEDE_EDITAR = EDITAN_NOTAS_POR_DEFECTO
 
@@ -312,7 +313,7 @@ export default async function CalificacionesPage({
                 {alertas.filter((a) => a.desaprobadas > 0 || (a.sinNota === materias.length && materias.length > 0)).map(({ alumno, desaprobadas, sinNota, promedio }) => (
                   <div key={alumno.id} className="flex items-center justify-between px-4 py-3 hover:bg-background">
                     <div>
-                      <p className="text-sm font-medium text-foreground">{alumno.apellido}, {alumno.nombre}</p>
+                      <p className="text-sm font-medium text-foreground"><AlumnoLink id={alumno.id} apellido={alumno.apellido} nombre={alumno.nombre} /></p>
                       {sinNota === materias.length && materias.length > 0 ? (
                         <p className="text-xs text-muted-foreground">Sin notas registradas</p>
                       ) : (

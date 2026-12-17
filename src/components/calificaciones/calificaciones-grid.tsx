@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import { toast } from "sonner"
 import { guardarNota } from "@/lib/actions/calificaciones"
 import type { Materia } from "@/lib/queries/academico"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 const CAMPO_LABEL: Record<string, string> = { fct: "FCT", fte: "FTE", pp: "PP" }
 const CAMPO_STYLE: Record<string, string> = {
@@ -200,7 +201,7 @@ export function CalificacionesGrid({
                   <td className="sticky left-0 z-10 border-r border-border bg-card px-4 py-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-foreground whitespace-nowrap">
-                        {alumno.apellido}, {alumno.nombre}
+                        <AlumnoLink id={alumno.id} apellido={alumno.apellido} nombre={alumno.nombre} />
                       </span>
                       <div className="flex gap-1 shrink-0">
                         {desaprobadas > 0 && (

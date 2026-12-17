@@ -18,6 +18,7 @@ import { CursoSelector } from "@/components/asistencia/curso-selector"
 import { InasistenciasMensuales } from "@/components/asistencia/inasistencias-mensuales"
 import { getInasistenciasMensualesCurso, getResumenAsistenciaCursos } from "@/lib/queries/inasistencias-mensuales"
 import { AsistenciaResumen } from "@/components/asistencia/asistencia-resumen"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 const PUEDE_EDITAR = ["directora", "preceptora", "administrativo", "director_provincial", "inspector", "jefe_area", "maestro_seccion"]
 
@@ -241,7 +242,7 @@ export default async function AsistenciaPage({
                     {estadisticas.map((e) => (
                       <tr key={e.alumno_id} className="hover:bg-background">
                         <td className="px-4 py-2.5 text-xs font-medium text-foreground">
-                          {e.apellido}, {e.nombre}
+                          <AlumnoLink id={e.alumno_id} apellido={e.apellido} nombre={e.nombre} />
                         </td>
                         <td className="px-3 py-2.5 text-center">
                           <span className="text-xs font-mono bg-success-muted text-success px-2 py-0.5 rounded">{e.presentes}</span>

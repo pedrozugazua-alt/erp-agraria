@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import type { PlanillaData } from "@/lib/queries/notas-avance"
 import { VALORACIONES, type Valoracion } from "@/lib/notas-avance-config"
 import { guardarNotaAvance } from "@/lib/actions/notas-avance"
+import { AlumnoLink } from "@/components/academico/alumno-link"
 
 const CELL: Record<Valoracion, { abbr: string; cls: string }> = {
   sostenida:   { abbr: "TEA", cls: "bg-success-muted text-success" },
@@ -100,7 +101,7 @@ export function PlanillaGrid({ alumnos, data, editable = false, cursoId, cicloId
             {alumnos.map((a, i) => (
               <tr key={a.id} className={i % 2 ? "bg-muted/40" : "bg-card"}>
                 <td className="sticky left-0 z-10 border-r border-b border-border bg-card px-3 py-1.5 font-medium whitespace-nowrap text-foreground">
-                  {a.apellido}, {a.nombre}
+                  <AlumnoLink id={a.id} apellido={a.apellido} nombre={a.nombre} />
                 </td>
                 {materias.map((m) => {
                   const v = celdas[`${a.id}_${m.id}`] ?? null
