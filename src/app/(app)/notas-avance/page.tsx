@@ -24,6 +24,8 @@ export default async function NotasAvancePage({
   searchParams: Promise<{ cursoId?: string; materiaId?: string; instancia?: string; vista?: string }>
 }) {
   const g = await requireVer("notas-avance")
+  // El docente carga todo (valoraciones y notas) en la planilla de su materia
+  if (g.rol === "docente" || g.rol === "preceptora") redirect("/calificaciones")
   const session = g.session
   if (!session?.roles.length) redirect("/login")
 

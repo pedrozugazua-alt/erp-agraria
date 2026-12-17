@@ -125,6 +125,11 @@ export default async function CalificacionesPage({
     : []
 
   // Cargar una sola materia (más cómodo, sobre todo en el celular) o todas juntas
+  // Preceptoría: con un curso elegido va directo a la planilla de una materia (como el docente)
+  const modoPlanilla = !!scope || activeRole.rol === "preceptora"
+  if (modoPlanilla && !scope && cursoId && !materiaId && tab === "grilla" && materias.length) {
+    redirect(`/calificaciones?cursoId=${cursoId}&materiaId=${materias[0].id}`)
+  }
   const materiasGrilla = materiaId ? materias.filter((m) => m.id === materiaId) : materias
 
   // Load data based on tab
@@ -261,18 +266,18 @@ export default async function CalificacionesPage({
         rol={activeRole.rol}
         escuelaNombre={activeRole.escuelas?.nombre ?? ""}
       />
-      <SubNav grupo="notas" activo="/calificaciones" />
+      {!scope && activeRole.rol !== "preceptora" && <SubNav grupo="notas" activo="/calificaciones" />}
 
       <main className="p-3 sm:p-6 space-y-5">
         {/* Docente: sus materias, cada una abre su planilla */}
         {scope && misMaterias.length > 0 && (
-          <nav aria-label="Mis materias" className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-sm font-semibold text-foreground">Mis materias:</span>
+          <nav aria-label="Mis materias" className="-mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            <span className="mr-1 shrink-0 text-sm font-semibold text-foreground">Mis materias:</span>
             {misMaterias.map((x) => {
               const on = x.cursoId === cursoId && x.materiaId === materiaId
               return (
                 <Link key={`${x.cursoId}-${x.materiaId}`} href={`/calificaciones?cursoId=${x.cursoId}&materiaId=${x.materiaId}`} aria-current={on ? "page" : undefined}
-                  className={`h-9 rounded-full border px-3.5 text-sm font-semibold leading-9 ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
+                  className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold leading-9 ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
                   {x.label}
                 </Link>
               )
@@ -289,7 +294,7 @@ export default async function CalificacionesPage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {!scope && <CursoSelector cursos={cursos} currentCursoId={cursoId} tab={tab} />}
 
-          {cursoId && (
+          {cursoId && !scope && (
             <div className="flex gap-1 bg-muted rounded-lg p-0.5">
               {[
                 { key: "grilla", label: "Grilla" },
@@ -382,8 +387,8 @@ export default async function CalificacionesPage({
         ) : (
           /* ── Grilla ── */
           <div className="space-y-4">
-            {/* Period selector row */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Period selector row (la planilla de una materia ya muestra los dos cuatrimestres) */}
+            {!materiaId && <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 {periodos.length > 0 ? (
                   <PeriodoSelector periodos={periodos} currentPeriodoId={periodoId} cursoId={cursoId} />
@@ -395,10 +400,10 @@ export default async function CalificacionesPage({
                 )}
               </div>
               {sinRestriccion && <NuevoPeriodoDialog cicloId={ciclo.id} />}
-            </div>
+            </div>}
             {!scope && materias.length > 1 && (
               <div className="flex flex-wrap items-center gap-2">
-                <FiltroSelect param="materiaId" label="Materia" opciones={[{ value: "", label: "Todas (grilla)" }, ...materias.map((m) => ({ value: m.id, label: m.nombre }))]} />
+                <FiltroSelect param="materiaId" label="Materia" opciones={[...(modoPlanilla ? [] : [{ value: "", label: "Todas (grilla)" }]), ...materias.map((m) => ({ value: m.id, label: m.nombre }))]} />
                 {puedeEditar && cursoActual && <OrdenMateriasDialog anio={cursoActual.anio_cursada} materias={materias.map((m) => ({ id: m.id, nombre: m.nombre }))} />}
                 {!materiaId && <span className="text-xs text-muted-foreground">Elegí una materia para ver sus dos cuatrimestres y la intensificación.</span>}
               </div>
@@ -410,13 +415,13 @@ export default async function CalificacionesPage({
               </div>
             ) : periodos.length > 0 && periodoId ? (
               <>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                {!materiaId && <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span>{alumnos.length} alumno{alumnos.length !== 1 ? "s" : ""}</span>
                   <span>·</span>
                   <span>{materiasGrilla.length === 1 ? materiasGrilla[0].nombre : `${materiasGrilla.length} materias`}</span>
                   {!puedeEditar && <span className="text-muted-foreground italic">— solo lectura</span>}
-                </div>
-                {cerradoPorDireccion && (
+                </div>}
+                {cerradoPorDireccion && !materiaId && (
                   <div className="flex items-center gap-2 text-xs bg-warning-muted text-warning border border-warning/30 rounded-lg px-3 py-2">
                     🔒 La carga de este cuatrimestre está <b>cerrada por dirección</b>. Podés ver las notas pero no editarlas.
                   </div>
