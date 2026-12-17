@@ -10,7 +10,8 @@ import { CicloAcciones } from "@/components/configuracion/ciclo-acciones"
 import { SubpaginaHeader } from "@/components/configuracion/subpagina-header"
 import { fechaLocal } from "@/lib/utils"
 
-const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector"]
+// Jefes de área también entran (Permisos por rol queda solo para dirección/secretaría)
+const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector", "jefe_area"]
 
 export default async function CiclosPage() {
   const session = await getSession()

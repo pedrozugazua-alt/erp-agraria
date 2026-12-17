@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge"
 import { NuevaCuentaDialog } from "@/components/configuracion/nueva-cuenta-dialog"
 import { SubpaginaHeader } from "@/components/configuracion/subpagina-header"
 
-const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector"]
+// Jefes de área también entran (Permisos por rol queda solo para dirección/secretaría)
+const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector", "jefe_area"]
 
 export default async function CuentasPage() {
   const session = await getSession()

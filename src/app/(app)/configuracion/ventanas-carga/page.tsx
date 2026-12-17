@@ -9,7 +9,8 @@ import { SubpaginaHeader } from "@/components/configuracion/subpagina-header"
 import { CicloSinDatos } from "@/components/academico/ciclo-sin-datos"
 import { VentanasCargaPanel, type VentanaItem } from "@/components/configuracion/ventanas-carga-panel"
 
-const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector"]
+// Jefes de área también entran (Permisos por rol queda solo para dirección/secretaría)
+const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector", "jefe_area"]
 
 export default async function VentanasCargaPage() {
   const session = await getSession()

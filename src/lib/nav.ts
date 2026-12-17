@@ -9,6 +9,8 @@ export interface NavItem {
   modulo?: string
   /** No se muestra en el menú (se entra por pestañas), pero sigue en la matriz de permisos. */
   oculto?: boolean
+  /** Roles que pueden entrar pero NO lo ven en el menú (llegan por otro lado). */
+  ocultoPara?: AppRole[]
   /** Solo en el celular (la carga diaria se hace en el campo, no en la compu). */
   soloMovil?: boolean
 }
@@ -76,7 +78,8 @@ export const NAV: NavSection[] = [
       // Flota = Vehículos + Combustibles (pestañas dentro de la página)
       { label: "Flota", href: "/vehiculos", icon: "truck", roles: FLOTA_ROLES },
       // El pañol vive dentro de Entornos; acceso directo solo para quien no ve Entornos (pañolero)
-      { label: "Pañol", href: "/panol", icon: "wrench", roles: PANOL_ROLES.filter((r) => !PRODUCTION_ROLES.includes(r)) },
+      // (los roles de producción entran igual: ocultoPara solo lo saca del menú)
+      { label: "Pañol", href: "/panol", icon: "wrench", roles: PANOL_ROLES, ocultoPara: PRODUCTION_ROLES },
       { label: "Combustibles", href: "/combustibles", icon: "fuel", roles: FLOTA_ROLES, oculto: true },
       { label: "Control de Plagas", href: "/plagas", icon: "bug", roles: PLAGAS_ROLES, oculto: true },
       // Viven dentro de cada entorno (Stock, Recursos, Canjes en Agricultura). Fuera del menú.
@@ -123,9 +126,7 @@ export const NAV: NavSection[] = [
       { label: "Comedor", href: "/comedor", icon: "utensils", roles: ["directora", "administrativo", "jefe_area", "maestro_seccion", "director_provincial", "inspector"] },
       { label: "Finanzas", href: "/finanzas", icon: "landmark", roles: ["directora", "administrativo", "presidente_cooperadora", "director_provincial", "inspector"] },
       { label: "Reportes", href: "/reportes", icon: "bar-chart-2", roles: ["directora", "director_provincial", "inspector", "administrativo"] },
-      { label: "Configuración", href: "/configuracion", icon: "settings", roles: SCHOOL_MANAGEMENT },
-      // Jefes de área: dan de alta docentes (sin el resto de la configuración)
-      { label: "Docentes", href: "/configuracion/usuarios", icon: "users", roles: ["jefe_area"] },
+      { label: "Configuración", href: "/configuracion", icon: "settings", roles: [...SCHOOL_MANAGEMENT, "jefe_area"] },
     ],
   },
 ]

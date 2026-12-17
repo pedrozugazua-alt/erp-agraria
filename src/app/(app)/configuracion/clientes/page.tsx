@@ -5,7 +5,8 @@ import { Topbar } from "@/components/shell/topbar"
 import { ClientesSection } from "@/components/configuracion/clientes-section"
 import { SubpaginaHeader } from "@/components/configuracion/subpagina-header"
 
-const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector"]
+// Jefes de área también entran (Permisos por rol queda solo para dirección/secretaría)
+const PUEDE_CONFIGURAR = ["directora", "administrativo", "director_provincial", "inspector", "jefe_area"]
 
 export default async function ClientesPage() {
   const session = await getSession()

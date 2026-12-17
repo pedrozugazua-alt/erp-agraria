@@ -57,7 +57,7 @@ export function AppSidebar({ rol, nombreCompleto, escuelaNombre, permisos = {} }
   // Visibilidad: respeta la matriz de permisos (con default = comportamiento histórico del nav)
   const nav = NAV.map((section) => ({
     ...section,
-    items: section.items.filter((item) => !item.oculto && puedeVer(moduloDeItem(item), rol, permisos)),
+    items: section.items.filter((item) => !item.oculto && !item.ocultoPara?.includes(rol) && puedeVer(moduloDeItem(item), rol, permisos)),
   })).filter((section) => section.items.length > 0)
   const iniciales = nombreCompleto.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()
 
