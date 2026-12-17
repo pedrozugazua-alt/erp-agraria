@@ -106,7 +106,8 @@ export const NAV: NavSection[] = [
       { label: "Resumen académico", href: "/panel-academico", icon: "gauge", roles: ACADEMIC_ROLES, oculto: true },
       { label: "Recursantes", href: "/recursantes", icon: "refresh-cw", roles: ACADEMIC_ROLES, oculto: true },
       { label: "Intensificación", href: "/intensificacion", icon: "layers", roles: ACADEMIC_ROLES, oculto: true },
-      { label: "Calificaciones", href: "/calificaciones", icon: "graduation-cap", roles: ACADEMIC_ROLES, oculto: true },
+      // Comparte el permiso de "Notas" (no aparece aparte en la matriz)
+      { label: "Calificaciones", href: "/calificaciones", icon: "graduation-cap", roles: ACADEMIC_ROLES, oculto: true, modulo: "notas-avance" },
       { label: "Planilla de asistencia", href: "/asistencia", icon: "clipboard-check", roles: ACADEMIC_ROLES, oculto: true },
     ],
   },

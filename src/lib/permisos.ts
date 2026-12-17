@@ -46,14 +46,21 @@ function defaultVer(modulo: string, rol: AppRole): boolean {
   return false
 }
 
+// Módulos que comparten permiso con otro de la matriz: la planilla de
+// Calificaciones se rige por "Notas" (antes eran dos tildes distintos y confundía).
+const ALIAS_MODULO: Record<string, string> = { calificaciones: "notas-avance" }
+const real = (m: string) => ALIAS_MODULO[m] ?? m
+
 export function puedeVer(modulo: string, rol: AppRole, permisos: PermisoMap): boolean {
   if (SUPERROLES.includes(rol)) return true
+  modulo = real(modulo)
   const p = permisos[modulo]
   return p ? p.ver : defaultVer(modulo, rol)
 }
 
 export function puedeEditar(modulo: string, rol: AppRole, permisos: PermisoMap): boolean {
   if (SUPERROLES.includes(rol)) return true
+  modulo = real(modulo)
   const p = permisos[modulo]
   return p ? p.editar : defaultVer(modulo, rol) // por default, ver = editar
 }
@@ -65,6 +72,7 @@ export function puedeEditar(modulo: string, rol: AppRole, permisos: PermisoMap):
  */
 export function editarModulo(modulo: string, rol: AppRole, permisos: PermisoMap, porDefecto: readonly string[]): boolean {
   if (SUPERROLES.includes(rol)) return true
+  modulo = real(modulo)
   const p = permisos[modulo]
   return p ? p.editar : porDefecto.includes(rol)
 }
