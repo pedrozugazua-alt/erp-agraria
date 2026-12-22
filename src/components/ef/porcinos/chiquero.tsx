@@ -227,8 +227,14 @@ function FormFaena({ data, p, cerrar, idsIniciales }: { data: Chiquero; p: Props
   const [kg, setKg] = useState("")
   const [fecha, setFecha] = useState(hoyISO())
   const [lineas, setLineas] = useState<LineaUI[]>([])
+  const [comprador, setComprador] = useState("")
+  const [tel, setTel] = useState("")
+  const [cuotas, setCuotas] = useState(1)
   const [pending, start] = useTransition()
   const nKg = Number(kg.replace(",", ".")) || 0
+  const plata = lineas.reduce((s2, l) => s2 + (Number(l.cantidad.replace(",", ".")) || 0) * (Number(l.precio.replace(",", ".")) || 0), 0)
+  const esVenta = lineas.some((l) => l.clave && !["comedor", "stock", "descarte"].includes(l.clave))
+  const sonLechones = ids.length > 0 && ids.every((id) => data.camadas.some((c) => c.vivos.some((a) => a.id === id)) || data.activos.find((a) => a.id === id)?.categoria === "lechon")
   const total = modo === "faena" ? nKg : ids.length
   const repartido = lineas.reduce((s, l) => s + (Number(l.cantidad.replace(",", ".")) || 0), 0)
   const unidad = modo === "faena" ? "kg" : "animales"
@@ -239,9 +245,9 @@ function FormFaena({ data, p, cerrar, idsIniciales }: { data: Chiquero; p: Props
         <Opcion activo={modo === "faena"} onClick={() => setModo("faena")}>Faena (carne)</Opcion>
         <Opcion activo={modo === "en_pie"} onClick={() => setModo("en_pie")}>Venta en pie</Opcion>
       </div>
-      <div className="flex flex-col gap-2"><Pregunta>¿Qué animales?</Pregunta><ElegirAnimales data={data} value={ids} onChange={setIds} filtro={(a) => a.categoria !== "lechon" || modo === "en_pie"} /></div>
+      <div className="flex flex-col gap-2"><Pregunta>¿Qué animales?</Pregunta><ElegirAnimales data={data} value={ids} onChange={setIds} /></div>
       {modo === "faena" && (
-        <label className="flex flex-col gap-2"><Pregunta>¿Cuántos kg de carne salieron en total?</Pregunta>
+        <label className="flex flex-col gap-2"><Pregunta>{sonLechones ? "¿Cuánto pesaron? (kg de faena, en total)" : "¿Cuántos kg de carne salieron en total?"}</Pregunta>
           <input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" className="min-h-14 rounded-xl border-2 border-border px-3 text-center font-mono text-3xl font-semibold" />
         </label>
       )}
@@ -267,9 +273,25 @@ function FormFaena({ data, p, cerrar, idsIniciales }: { data: Chiquero; p: Props
         <button type="button" onClick={() => setLineas((ls) => [...ls, { clave: "", cantidad: ls.length ? "" : String(total || ""), precio: "", nuevo: "" }])} className="min-h-12 rounded-xl border-2 border-dashed border-border text-base font-bold text-muted-foreground">+ Agregar destino</button>
         {lineas.length > 0 && <p className={cn("rounded-xl px-3 py-2 text-sm font-bold", repartido > total ? "bg-danger-muted text-danger" : "bg-muted")}>{repartido > total ? `Te pasaste por ${repartido - total} ${unidad}` : `Quedan ${total - repartido} ${unidad} sin repartir`}</p>}
       </div>
+      {plata > 0 && <p className="rounded-xl bg-success-muted px-3 py-2 text-base font-bold text-success">Total de la venta: $ {plata.toLocaleString("es-AR")}</p>}
+      {esVenta && (
+        <div className="flex flex-col gap-2 rounded-2xl border border-border p-3">
+          <Pregunta>¿Quién lo compra? <span className="text-sm font-medium text-muted-foreground">(opcional)</span></Pregunta>
+          <div className="grid grid-cols-2 gap-2">
+            <input value={comprador} onChange={(e) => setComprador(e.target.value)} placeholder="Nombre y apellido" className="min-h-12 rounded-xl border-2 border-border px-3 text-base" />
+            <input value={tel} onChange={(e) => setTel(e.target.value)} inputMode="tel" placeholder="Teléfono" className="min-h-12 rounded-xl border-2 border-border px-3 text-base" />
+          </div>
+          <Pregunta>¿En cuántas cuotas lo paga?</Pregunta>
+          <div className="grid grid-cols-4 gap-2">
+            {[1, 2, 3, 4].map((n) => <Opcion key={n} activo={cuotas === n} onClick={() => setCuotas(n)}>{n === 1 ? "Contado" : `${n} cuotas`}</Opcion>)}
+          </div>
+          {cuotas > 1 && plata > 0 && <p className="text-sm text-muted-foreground">{cuotas} cuotas de $ {Math.round(plata / cuotas).toLocaleString("es-AR")}</p>}
+        </div>
+      )}
       <Fecha value={fecha} onChange={setFecha} />
       <Guardar pending={pending} onClick={() => start(async () => {
         const r = await registrarFaenaVenta({
+          comprador: esVenta && comprador.trim() ? { nombre: comprador, telefono: tel } : null, cuotas: esVenta ? cuotas : null,
           entornoId: p.entornoId, cicloId: p.cicloId, animalIds: ids, fecha, modo, kgCarne: nKg,
           destinos: lineas.filter((l) => l.clave).map((l) => ({ clave: l.clave, cantidad: Number(l.cantidad.replace(",", ".")) || 0, precioUnitario: l.precio ? Number(l.precio.replace(",", ".")) : null, nuevoNombre: l.nuevo })),
         })
@@ -371,6 +393,15 @@ export function ChiqueroView(p: Props) {
   const acciones = p.soloReproduccion ? ACCIONES.filter((a) => a.t === "parto" || a.t === "servicio") : ACCIONES
   const tono = { con_cria: "info", "preñada": "exito", servida: "atencion", vacia: "neutral" } as const
   const [historiaAbierta, setHistoriaAbierta] = useState<Record<string, boolean>>({})
+  const [filtroMadre, setFiltroMadre] = useState<"todas" | "con_cria" | "servidas" | "sin_servir" | "vacias">("todas")
+  const FILTROS_MADRE: { id: typeof filtroMadre; l: string; ok: (m: (typeof data.madres)[number]) => boolean }[] = [
+    { id: "todas", l: "Todas", ok: () => true },
+    { id: "servidas", l: "Servidas / preñadas", ok: (m) => m.servida },
+    { id: "con_cria", l: "Con cría", ok: (m) => m.conCria },
+    { id: "sin_servir", l: "Con cría sin servir", ok: (m) => m.conCria && !m.servida },
+    { id: "vacias", l: "Vacías", ok: (m) => !m.conCria && !m.servida },
+  ]
+  const madresVisibles = data.madres.filter(FILTROS_MADRE.find((x) => x.id === filtroMadre)!.ok)
   const evento = (key: string) => data.eventos.find((e) => e.key === key)
   const eventos = verTodo ? data.eventos : data.eventos.slice(0, 8)
 
@@ -430,7 +461,8 @@ export function ChiqueroView(p: Props) {
                 ))}
               </div>
               {p.puedeEditar && (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  <button type="button" onClick={() => setModal({ t: "faena", ids: [] })} className="col-span-2 min-h-12 rounded-xl bg-[#8a5d0c] text-sm font-bold text-white sm:col-span-1">Faenar / vender lechones</button>
                   <button type="button" onClick={() => setModal({ t: "baja", ids: [] })} className="min-h-12 rounded-xl border-2 border-danger/30 text-sm font-bold text-danger">Baja de varios</button>
                   <button type="button" disabled={pending} onClick={() => run(() => agregarLechon(p.entornoId, c.partoId), "Lechón agregado")} className="min-h-12 rounded-xl border-2 border-border text-sm font-bold">+ Un lechón</button>
                   <button type="button" onClick={() => setModal({ t: "sanidad", ids: c.vivos.map((a) => a.id) })} className="min-h-12 rounded-xl border-2 border-border text-sm font-bold">Hierro / vacuna</button>
@@ -445,12 +477,27 @@ export function ChiqueroView(p: Props) {
       {/* Madres */}
       <section className="flex flex-col gap-3">
         <h3 className="text-lg font-extrabold text-foreground">Madres</h3>
+        <div role="group" aria-label="Filtrar madres" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {FILTROS_MADRE.map((x) => {
+            const n = data.madres.filter(x.ok).length
+            return (
+              <button key={x.id} type="button" aria-pressed={filtroMadre === x.id} onClick={() => setFiltroMadre(x.id)}
+                className={cn("h-10 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold", filtroMadre === x.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}>
+                {x.l} · {n}
+              </button>
+            )
+          })}
+        </div>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {data.madres.map((m) => (
+          {madresVisibles.length === 0 && <p className="text-sm text-muted-foreground">Ninguna madre en este filtro.</p>}
+          {madresVisibles.map((m) => (
             <div key={m.animal.id} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-lg font-extrabold">{nom(m.animal)}</p>
-                <StatusChip tono={tono[m.estado]} size="sm" dot>{{ con_cria: "Con cría", "preñada": "Preñada", servida: "Servida", vacia: "Vacía" }[m.estado]}</StatusChip>
+                <span className="flex flex-wrap justify-end gap-1">
+                  {m.conCria && <StatusChip tono="info" size="sm" dot>Con cría</StatusChip>}
+                  {m.estado !== "con_cria" && (m.servida || !m.conCria) && <StatusChip tono={tono[m.estado]} size="sm" dot>{{ con_cria: "Con cría", "preñada": "Preñada", servida: "Servida", vacia: "Vacía" }[m.estado]}</StatusChip>}
+                </span>
               </div>
               <p className="text-base text-foreground">{m.texto}</p>
               {m.historial.length > 0 && (

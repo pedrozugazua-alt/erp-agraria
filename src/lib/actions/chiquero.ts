@@ -269,6 +269,9 @@ export async function registrarFaenaVenta(i: {
   kgCarne: number
   /** faena: kg por destino · en pie: animales por destino. */
   destinos: LineaDestino[]
+  /** Quién lo compra y en cuántas cuotas paga (ej. lechón vendido por el kiosco). */
+  comprador?: { nombre: string; telefono: string } | null
+  cuotas?: number | null
 }): Promise<R> {
   const c = await ctx(); if (!c) return { error: "Tu sesión se cerró" }
   const e = validarFecha(i.fecha); if (e) return { error: e }
@@ -283,18 +286,25 @@ export async function registrarFaenaVenta(i: {
   const lineas = i.destinos.filter((l) => l.cantidad > 0 && l.clave)
   const monto = lineas.reduce((s, l) => s + l.cantidad * (l.precioUnitario ?? 0), 0)
   const precioKg = i.modo === "faena" ? lineas.find((l) => l.precioUnitario != null)?.precioUnitario ?? null : null
+  // Lechones faenados: el producto es "Lechón" (no "Cerdo")
+  const { data: cats } = await c.sb.from("porcinos_animales").select("categoria").in("id", i.animalIds)
+  const sonLechones = ((cats ?? []) as { categoria: string }[]).every((a) => a.categoria === "lechon")
+  const venta = [
+    i.comprador?.nombre.trim() ? `Compró: ${i.comprador.nombre.trim()}${i.comprador.telefono.trim() ? ` (${i.comprador.telefono.trim()})` : ""}` : null,
+    i.cuotas && i.cuotas > 1 ? `paga en ${i.cuotas} cuotas` : i.cuotas === 1 ? "pago en 1 cuota" : null,
+  ].filter(Boolean).join(" · ")
 
   const { error } = await c.sb.from("porcinos_faenas").insert(i.animalIds.map((id) => ({
     escuela_id: c.escuelaId, entorno_id: i.entornoId, ciclo_lectivo_id: i.cicloId, animal_id: id, fecha: i.fecha,
     destino: i.modo === "faena" ? "faena" : "venta_en_pie",
     peso_canal_kg: i.modo === "faena" ? Math.round((i.kgCarne / n) * 100) / 100 : null,
     precio_kg: precioKg, monto_total: monto ? Math.round((monto / n) * 100) / 100 : null,
-    observaciones: `[g:${g}]`,
+    observaciones: `[g:${g}]${venta ? " " + venta : ""}`,
   })))
   if (error) return { error: error.message }
   await c.sb.from("porcinos_animales").update({ activo: false, motivo_baja: i.modo === "faena" ? "faena" : "venta", fecha_baja: i.fecha }).in("id", i.animalIds)
 
-  const producto = i.modo === "faena" ? "Cerdo" : "Cerdos en pie"
+  const producto = i.modo === "faena" ? (sonLechones ? "Lechón" : "Cerdo") : (sonLechones ? "Lechones en pie" : "Cerdos en pie")
   const unidad = i.modo === "faena" ? "kg" : "unidades"
   if (lineas.length) {
     const rows = []
@@ -309,14 +319,14 @@ export async function registrarFaenaVenta(i: {
         cliente_id: clienteId, es_comedor: l.clave === "comedor", es_stock: l.clave === "stock", es_descarte: l.clave === "descarte",
         destino_especial: l.clave === "kiosco" || l.clave === "cooperadora" || l.clave === "proyecto" ? l.clave : null,
         entorno_destino_id: l.clave.startsWith("entorno:") ? l.clave.slice(8) : null,
-        cantidad: l.cantidad, precio_unitario: l.precioUnitario, observaciones: `[g:${g}] Porcinos`,
+        cantidad: l.cantidad, precio_unitario: l.precioUnitario, observaciones: `[g:${g}] Porcinos${venta ? " · " + venta : ""}`,
       })
     }
     const { error: e2 } = await c.sb.from("distribuciones").insert(rows)
     if (e2) return { error: `Se anotó, pero falló guardar los destinos: ${e2.message}` }
   }
   if (i.modo === "faena") {
-    const productoId = await findOrCreateProducto(c.sb, c.escuelaId, "Cerdo", "kg")
+    const productoId = await findOrCreateProducto(c.sb, c.escuelaId, producto, "kg")
     const afuera = lineas.filter((l) => l.clave !== "stock").reduce((s, l) => s + l.cantidad, 0)
     await ajustarStock(c.sb, { escuelaId: c.escuelaId, entornoId: i.entornoId, productoId, delta: i.kgCarne - afuera })
     for (const l of lineas) if (l.clave.startsWith("entorno:")) await ajustarStock(c.sb, { escuelaId: c.escuelaId, entornoId: l.clave.slice(8), productoId, delta: l.cantidad })
@@ -334,19 +344,22 @@ export async function borrarFaenaGrupo(entornoId: string, g: string): Promise<R>
   if (!fs.length) return { error: "No se encontró" }
   const kg = fs.reduce((s, f) => s + Number(f.peso_canal_kg ?? 0), 0)
 
+  // Producto de carne de esta faena: "Lechón" si eran todos lechones, si no "Cerdo"
+  const { data: cats } = await c.sb.from("porcinos_animales").select("categoria").in("id", fs.map((f) => f.animal_id).filter((x): x is string => !!x))
+  const carne = ((cats ?? []) as { categoria: string }[]).length && ((cats ?? []) as { categoria: string }[]).every((a) => a.categoria === "lechon") ? "Lechón" : "Cerdo"
   let afuera = 0
   if (esGrupo) {
     const { data: dists } = await c.sb.from("distribuciones").select("id, cantidad, es_stock, entorno_destino_id, producto").eq("entorno_id", entornoId).like("observaciones", filtroGrupo(g))
     const ds = (dists ?? []) as { id: string; cantidad: number; es_stock: boolean; entorno_destino_id: string | null; producto: string }[]
     if (ds.length) {
-      const productoId = await findOrCreateProducto(c.sb, c.escuelaId, "Cerdo", "kg")
-      for (const d of ds) if (d.producto === "Cerdo" && d.entorno_destino_id) await ajustarStock(c.sb, { escuelaId: c.escuelaId, entornoId: d.entorno_destino_id, productoId, delta: -Number(d.cantidad) })
-      afuera = ds.filter((d) => d.producto === "Cerdo" && !d.es_stock).reduce((s, d) => s + Number(d.cantidad), 0)
+      const productoId = await findOrCreateProducto(c.sb, c.escuelaId, carne, "kg")
+      for (const d of ds) if (d.producto === carne && d.entorno_destino_id) await ajustarStock(c.sb, { escuelaId: c.escuelaId, entornoId: d.entorno_destino_id, productoId, delta: -Number(d.cantidad) })
+      afuera = ds.filter((d) => d.producto === carne && !d.es_stock).reduce((s, d) => s + Number(d.cantidad), 0)
       await c.sb.from("distribuciones").delete().in("id", ds.map((d) => d.id))
     }
   }
   if (kg) {
-    const productoId = await findOrCreateProducto(c.sb, c.escuelaId, "Cerdo", "kg")
+    const productoId = await findOrCreateProducto(c.sb, c.escuelaId, carne, "kg")
     await ajustarStock(c.sb, { escuelaId: c.escuelaId, entornoId, productoId, delta: -kg + afuera })
   }
   const animales = fs.map((f) => f.animal_id).filter((x): x is string => !!x)

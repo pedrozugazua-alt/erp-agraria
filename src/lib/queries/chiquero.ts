@@ -43,6 +43,10 @@ export interface EstadoMadre {
   /** Días que faltan para el parto (preñada) o días de los lechones (con cría). */
   dias: number | null
   ciclo: Ciclo | null
+  /** Tiene lechones al pie (parto sin destetar). */
+  conCria: boolean
+  /** Tiene un servicio abierto (servida o preñada), aunque esté con cría. */
+  servida: boolean
   /** Cada ciclo (servicio → parto → destete) contado en palabras, del más nuevo al más viejo. */
   historial: { id: string; fecha: string; texto: string; tono: "exito" | "atencion" | "riesgo" | "neutral" | "info"; tieneParto: boolean; tieneServicio: boolean }[]
 }
@@ -146,10 +150,21 @@ export async function getChiquero(escuelaId: string, entornoId: string): Promise
   const madres: EstadoMadre[] = activos.filter((a) => a.categoria === "madre").map((m) => {
     const ciclo = [...ciclos].filter((c) => c.madre_id === m.id).sort((a, b) => fechaCiclo(b).localeCompare(fechaCiclo(a)))[0] ?? null
     const historial = historialDe(m.id)
-    return { ...estadoDe(m, ciclo), historial }
+    const suyos = ciclos.filter((c) => c.madre_id === m.id)
+    const partoAbierto = suyos.filter((c) => c.fecha_parto_real && !c.fecha_destete).sort((a, b) => b.fecha_parto_real!.localeCompare(a.fecha_parto_real!))[0]
+    const servicioAbierto = suyos.find((c) => c.fecha_servicio && !c.fecha_parto_real && c.resultado_diagnostico !== "repitio_celo" && c.resultado_diagnostico !== "vacia"
+      && (!partoAbierto || c.fecha_servicio > partoAbierto.fecha_parto_real!))
+    const base = estadoDe(m, ciclo)
+    // Con cría y servida a la vez: se cuentan las dos cosas
+    if (partoAbierto && servicioAbierto) {
+      const vivos = activos.filter((a) => a.parto_id === partoAbierto.id).length
+      const ds = dias(servicioAbierto.fecha_servicio!)
+      base.texto = `Con cría (${vivos} lechones, día ${dias(partoAbierto.fecha_parto_real!)}) y servida hace ${ds} días${ds < 21 ? ": mirar si repite celo" : servicioAbierto.fecha_parto_esperada ? ` · pare cerca del ${fmt(servicioAbierto.fecha_parto_esperada)}` : ""}`
+    }
+    return { ...base, conCria: !!partoAbierto, servida: !!servicioAbierto, historial }
   })
 
-  function estadoDe(m: Animal, ciclo: Ciclo | null): Omit<EstadoMadre, "historial"> {
+  function estadoDe(m: Animal, ciclo: Ciclo | null): Omit<EstadoMadre, "historial" | "conCria" | "servida"> {
     if (ciclo?.fecha_parto_real && !ciclo.fecha_destete) {
       const d = dias(ciclo.fecha_parto_real)
       const vivos = activos.filter((a) => a.parto_id === ciclo.id).length
@@ -233,7 +248,7 @@ export async function getChiquero(escuelaId: string, entornoId: string): Promise
     })
   }
   // Faenas / ventas agrupadas
-  const faeGrupos = new Map<string, { id: string; animal_id: string | null; fecha: string; destino: string | null; peso_canal_kg: number | null; monto_total: number | null }[]>()
+  const faeGrupos = new Map<string, { id: string; animal_id: string | null; fecha: string; destino: string | null; peso_canal_kg: number | null; monto_total: number | null; observaciones: string | null }[]>()
   for (const f of (fae.data ?? []) as { id: string; animal_id: string | null; fecha: string; destino: string | null; peso_canal_kg: number | null; monto_total: number | null; observaciones: string | null }[]) {
     const g = grupoDe(f.observaciones) ?? f.id
     faeGrupos.set(g, [...(faeGrupos.get(g) ?? []), f])
@@ -245,7 +260,7 @@ export async function getChiquero(escuelaId: string, entornoId: string): Promise
     ev.push({
       key: `faena:${g}`, tipo: "faena", fecha: filas[0].fecha, ref: g, editable: false,
       titulo: `${enPie ? "Venta en pie" : "Faena"}: ${filas.length} animal${filas.length > 1 ? "es" : ""}`,
-      detalle: [kg ? `${kg} kg de carne` : null, monto ? `$ ${monto.toLocaleString("es-AR")}` : null, filas.map((f) => f.animal_id && porId.get(f.animal_id) ? etiqueta(porId.get(f.animal_id)!) : null).filter(Boolean).join(", ")].filter(Boolean).join(" · "),
+      detalle: [limpiarObs(filas[0].observaciones), kg ? `${kg} kg` : null, monto ? `$ ${monto.toLocaleString("es-AR")}` : null, filas.map((f) => f.animal_id && porId.get(f.animal_id) ? etiqueta(porId.get(f.animal_id)!) : null).filter(Boolean).join(", ")].filter(Boolean).join(" · "),
     })
   }
   for (const a of animales) {
